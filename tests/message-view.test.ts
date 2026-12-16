@@ -20,7 +20,7 @@ test('the translation replaces the pending line in the same bubble', () => {
   expect(blocks()[0]!.textContent).toBe('Çevriliyor…');
   view.draw(id, { status: 'done', text: 'Merhaba\nDünya' }, () => {});
   expect(blocks()).toHaveLength(1);
-  expect(blocks()[0]!.textContent).toBe('Merhaba\nDünya');
+  expect(blocks()[0]!.querySelector('.tt-text')!.textContent).toBe('Merhaba\nDünya');
   expect(blocks()[0]!.getAttribute('lang')).toBe('tr');
 });
 
@@ -80,4 +80,22 @@ test('a translation can be removed', () => {
   view.draw(id, { status: 'done', text: 'a' }, () => {});
   view.remove(id);
   expect(blocks()).toHaveLength(0);
+});
+
+test('a translation can be asked for and asked for again, by buttons with a name', () => {
+  const act = vi.fn();
+  view.draw(id, { status: 'offer' }, act);
+  expect(blocks()[0]!.querySelector('button')!.textContent).toBe('Çevir');
+  blocks()[0]!.querySelector('button')!.click();
+  view.draw(id, { status: 'done', text: 'a' }, act);
+  const again = blocks()[0]!.querySelector('button')!;
+  expect(again.getAttribute('aria-label')).toBe('Yeniden çevir');
+  again.click();
+  expect(act).toHaveBeenCalledTimes(2);
+});
+
+test('the Turkish original has no button', () => {
+  view.draw(id, { status: 'original', text: 'Merhaba' }, () => {});
+  expect(blocks()[0]!.textContent).toBe('Merhaba');
+  expect(blocks()[0]!.querySelector('button')).toBeNull();
 });

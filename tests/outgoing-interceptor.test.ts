@@ -13,6 +13,7 @@ let interceptor: OutgoingInterceptor;
 let requests: { text: string; signal: AbortSignal }[];
 let answer: (response: HostResponse) => void;
 let enabled: boolean;
+let sent: [string, string, string][];
 const english = { id: 'en', name: 'İngilizce', prompt: 'p' };
 
 const ok = (text: string): HostResponse => ({ id: 'x', type: 'result', ms: 1, items: [{ key: 'box', text }] });
@@ -25,12 +26,12 @@ beforeEach(() => {
   document.body.innerHTML = readFileSync('tests/fixtures/private-chat.html', 'utf8');
   const page = new WhatsAppPage(document);
   editor = new FakeEditor();
-  requests = []; enabled = true;
+  requests = []; enabled = true; sent = [];
   interceptor = new OutgoingInterceptor(window, page, new ComposeView(page), () => (enabled ? english : null), (text, language, signal) => {
     expect(language).toBe(english);
     requests.push({ text, signal });
     return new Promise((resolve) => { answer = resolve; });
-  }, 300);
+  }, (...args) => sent.push(args), 300);
   interceptor.attach();
 });
 afterEach(() => {
@@ -50,6 +51,7 @@ test('Enter translates the text and sends the translation', async () => {
   expect(editor.sent).toEqual(['Hello']);
   expect(locked()).toBe(false);
   expect(status()).toBe('');
+  expect(sent).toEqual([['title:@partner', 'Hello', 'Merhaba']]);
 });
 
 test('Enter in an empty box does nothing', () => {
@@ -138,6 +140,14 @@ test('Escape comes too late once the translation is being written: the box stays
   await pause();
   expect(editor.sent).toEqual(['Hello']);
   expect(requests).toHaveLength(1);
+});
+
+test('a message that was not sent has no original to remember', async () => {
+  editor.set('Merhaba');
+  editor.press('Enter');
+  editor.blocked = true;
+  answer(ok('Hello')); await pause(2500);
+  expect(sent).toEqual([]);
 });
 
 test('a failed translation sends nothing and says why', async () => {

@@ -1,80 +1,89 @@
-import { MAX_ITEMS, type ErrorCode, type HostResponse, type TranslationItem } from '../../shared/protocol.ts';
-import type { WhatsAppPage } from './page-adapter.ts';
+import { MAX_ITEMS, type ContextMessage, type HostResponse, type TranslationItem } from '../../shared/protocol.ts';
+import type { MessageState, MessageView } from './message-view.ts';
+import type { ChatMessage, WhatsAppPage } from './page-adapter.ts';
 import type { Language } from './settings.ts';
+import type { TranslationCache } from './translation-cache.ts';
 
 const BATCH_MS = 150;
 /** The chat counts as loaded when no row was added for this long. */
 const SETTLE_MS = 1000;
+/** How many messages are translated without being asked when a chat is opened. */
+const NEWEST = 20;
 
-export type MessageState =
-  | { status: 'pending' }
-  | { status: 'done'; text: string }
-  /** The translation equals the message, so there is nothing to add. */
-  | { status: 'same' }
-  | { status: 'failed'; code: ErrorCode; detail: string };
-
-type Page = Pick<WhatsAppPage, 'openChat' | 'messageIds' | 'readMessage'>;
-interface View {
-  draw(id: string, state: MessageState, retry: () => void): void;
-  remove(id: string): void;
+interface Parts {
+  page: Pick<WhatsAppPage, 'openChat' | 'messageIds' | 'readMessage' | 'contextBefore'>;
+  view: Pick<MessageView, 'draw' | 'remove'>;
+  cache: TranslationCache;
+  /** The language of the open chat, or null when it is not to be translated. */
+  language: () => Language | null;
+  contextSize: () => number;
+  send: (items: TranslationItem[], language: Language, context: ContextMessage[]) => Promise<HostResponse>;
 }
-type Send = (items: TranslationItem[], language: Language) => Promise<HostResponse>;
 
-/** Translates each new message from the partner in an open chat that has a language. */
+interface Job {
+  item: TranslationItem;
+  language: Language;
+  context: ContextMessage[];
+}
+
+/**
+ * Shows the translation of the partner's messages in an open chat that has a
+ * language: new messages and the newest ones by itself, older ones on request.
+ */
 export class IncomingTranslator {
-  readonly #page: Page;
-  readonly #view: View;
-  readonly #language: () => Language | null;
-  readonly #send: Send;
-
+  readonly #parts: Parts;
   #chatId: string | null = null;
+  #isOn = false;
   #settled = false;
   #settleTimer: ReturnType<typeof setTimeout> | undefined;
   /** Rows of the open chat that were on the page before. */
-  #seen = new Set<string>();
-  /** New rows whose content WhatsApp has not drawn yet. */
-  #unread = new Set<string>();
-  #states = new Map<string, MessageState>();
-  #texts = new Map<string, string>();
-  #batch: { id: string; language: Language }[] = [];
+  readonly #seen = new Set<string>();
+  /** Messages to be translated without being asked. */
+  readonly #automatic = new Set<string>();
+  readonly #states = new Map<string, MessageState>();
+  /** The wording each state belongs to. */
+  readonly #texts = new Map<string, string>();
+  #batch: Job[] = [];
   #batchTimer: ReturnType<typeof setTimeout> | undefined;
 
-  /** `language` gives the language of the open chat, or null when it is not to be translated. */
-  constructor(page: Page, view: View, language: () => Language | null, send: Send) {
-    this.#page = page;
-    this.#view = view;
-    this.#language = language;
-    this.#send = send;
+  constructor(parts: Parts) {
+    this.#parts = parts;
   }
 
-  /** To be called after every change of the page. */
+  /** To be called after every change of the page or of the chat's language. */
   scan(): void {
-    const chatId = this.#page.openChat()?.id ?? null;
-    if (chatId !== this.#chatId) {
+    const { page, view, cache } = this.#parts;
+    const chatId = page.openChat()?.id ?? null;
+    const language = this.#parts.language();
+    if (chatId !== this.#chatId || (language !== null) !== this.#isOn) {
       this.#chatId = chatId;
+      this.#isOn = language !== null;
       this.#settled = false;
       this.#seen.clear();
-      this.#unread.clear();
+      this.#automatic.clear();
       clearTimeout(this.#settleTimer);
-      if (chatId !== null) this.#waitForRest();
+      if (chatId !== null && language) this.#waitForRest();
     }
     if (chatId === null) return;
 
-    const ids = this.#page.messageIds();
-    this.#sortRows(ids);
-    const language = this.#language();
+    const ids = page.messageIds();
     if (!language) {
-      this.#unread.clear();
-      for (const id of ids) if (this.#states.has(id)) this.#view.remove(id);
+      for (const id of ids) if (this.#states.has(id)) view.remove(id);
       return;
     }
-    for (const id of this.#unread) this.#read(id, language);
+    this.#sortRows(ids);
+    cache.need(ids);
+    for (const id of ids) this.#decide(id, language);
     for (const id of ids) this.#draw(id);
   }
 
   #waitForRest(): void {
     clearTimeout(this.#settleTimer);
-    this.#settleTimer = setTimeout(() => { this.#settled = true; }, SETTLE_MS);
+    this.#settleTimer = setTimeout(() => {
+      this.#settled = true;
+      this.#pickNewest();
+      this.scan();
+    }, SETTLE_MS);
   }
 
   /** New messages are the unseen rows below the last seen one; other unseen rows are history. */
@@ -85,23 +94,46 @@ export class IncomingTranslator {
       if (this.#seen.has(id)) return;
       this.#seen.add(id);
       if (!this.#settled) this.#waitForRest();
-      else if (index > lastSeen && !replaced) this.#unread.add(id);
+      else if (index > lastSeen && !replaced) this.#automatic.add(id);
     });
   }
 
-  #read(id: string, language: Language): void {
-    const message = this.#page.readMessage(id);
-    if (!message) return;
-    this.#unread.delete(id);
-    if (message.author !== 'partner') return;
-    if (message.text === null || !/\p{L}/u.test(message.text)) return;
+  #pickNewest(): void {
+    const { page } = this.#parts;
+    let count = 0;
+    for (const id of page.messageIds().reverse()) {
+      if (count === NEWEST) return;
+      const message = page.readMessage(id);
+      // A row that is not drawn yet counts too: it is one of the newest, whoever wrote it.
+      if (message && !isTranslatable(message)) continue;
+      this.#automatic.add(id);
+      count++;
+    }
+  }
+
+  /** Gives a message its first state, or a new one when it was edited. */
+  #decide(id: string, language: Language): void {
+    const { page, cache } = this.#parts;
+    const state = this.#states.get(id);
+    if (state?.status === 'pending' || !cache.isKnown(id)) return;
+    const message = page.readMessage(id);
+    if (!message || !isTranslatable(message)) return;
+
+    const known = this.#texts.get(id);
+    if (state && known === message.text) return;
+    const edited = state?.status === 'done' || state?.status === 'same';
     this.#texts.set(id, message.text);
-    this.#enqueue(id, language);
+    const stored = cache.translation(id, message.text);
+    if (stored !== null) this.#states.set(id, finished(message.text, stored));
+    else if (edited || this.#automatic.has(id)) this.#enqueue(id, language);
+    else if (this.#settled) this.#states.set(id, { status: 'offer' });
   }
 
   #enqueue(id: string, language: Language): void {
-    this.#set(id, { status: 'pending' });
-    this.#batch.push({ id, language });
+    this.#states.set(id, { status: 'pending' });
+    // The context is read now, because another chat may be open when the batch goes out.
+    const context = this.#parts.page.contextBefore(id, this.#parts.contextSize());
+    this.#batch.push({ item: { key: id, text: this.#texts.get(id)! }, language, context });
     this.#batchTimer ??= setTimeout(() => this.#flush(), BATCH_MS);
   }
 
@@ -109,34 +141,43 @@ export class IncomingTranslator {
     this.#batchTimer = undefined;
     const batch = this.#batch;
     this.#batch = [];
-    for (const [language, entries] of Map.groupBy(batch, (entry) => entry.language)) {
-      const ids = entries.map(({ id }) => id);
-      for (let i = 0; i < ids.length; i += MAX_ITEMS) void this.#translate(ids.slice(i, i + MAX_ITEMS), language);
+    for (const jobs of Map.groupBy(batch, (job) => job.language).values()) {
+      // The newest messages go first; they are the ones on screen.
+      for (let end = jobs.length; end > 0; end -= MAX_ITEMS) void this.#translate(jobs.slice(Math.max(0, end - MAX_ITEMS), end));
     }
   }
 
-  async #translate(ids: string[], language: Language): Promise<void> {
-    const response = await this.#send(ids.map((key) => ({ key, text: this.#texts.get(key)! })), language);
-    if (response.type === 'result') {
-      for (const { key, text } of response.items) {
-        this.#set(key, text.trim() === this.#texts.get(key) ? { status: 'same' } : { status: 'done', text });
+  async #translate(jobs: Job[]): Promise<void> {
+    const { language, context } = jobs[0]!;
+    const response = await this.#parts.send(jobs.map(({ item }) => item), language, context);
+    for (const { item } of jobs) {
+      if (response.type === 'result') {
+        const text = response.items.find(({ key }) => key === item.key)!.text;
+        this.#parts.cache.putTranslation(item.key, item.text, text, language.id);
+        this.#states.set(item.key, finished(item.text, text));
+      } else if (response.type === 'error') {
+        this.#states.set(item.key, { status: 'failed', code: response.code, detail: response.message });
       }
-    } else if (response.type === 'error') {
-      for (const id of ids) this.#set(id, { status: 'failed', code: response.code, detail: response.message });
+      this.#draw(item.key);
     }
-  }
-
-  #set(id: string, state: MessageState): void {
-    this.#states.set(id, state);
-    this.#draw(id);
   }
 
   #draw(id: string): void {
     const state = this.#states.get(id);
-    if (!state || !this.#language()) return;
-    this.#view.draw(id, state, () => {
-      const language = this.#language();
-      if (language) this.#enqueue(id, language);
+    if (!state || !this.#parts.language()) return;
+    this.#parts.view.draw(id, state, () => {
+      const language = this.#parts.language();
+      if (!language || this.#states.get(id)?.status === 'pending') return;
+      this.#enqueue(id, language);
+      this.#draw(id);
     });
   }
+}
+
+function isTranslatable(message: ChatMessage): message is ChatMessage & { text: string } {
+  return message.author === 'partner' && message.text !== null && /\p{L}/u.test(message.text);
+}
+
+function finished(message: string, translation: string): MessageState {
+  return translation.trim() === message ? { status: 'same' } : { status: 'done', text: translation };
 }

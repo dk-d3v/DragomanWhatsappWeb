@@ -1,6 +1,16 @@
 import type { ErrorCode } from '../../shared/protocol.ts';
-import type { MessageState } from './incoming-translator.ts';
 import type { WhatsAppPage } from './page-adapter.ts';
+
+export type MessageState =
+  /** Not translated; the owner can ask for it. */
+  | { status: 'offer' }
+  | { status: 'pending' }
+  | { status: 'done'; text: string }
+  /** The translation equals the message, so there is nothing to add. */
+  | { status: 'same' }
+  | { status: 'failed'; code: ErrorCode; detail: string }
+  /** The Turkish text of a message the owner sent. */
+  | { status: 'original'; text: string };
 
 export const PROBLEMS: Record<ErrorCode, string> = {
   HOST_UNREACHABLE: 'Çeviri programına ulaşılamadı.',
@@ -14,7 +24,7 @@ export const PROBLEMS: Record<ErrorCode, string> = {
   BAD_REQUEST: 'Eklentide bir hata oluştu.',
 };
 
-/** Draws the state of a translation inside the message bubble. */
+/** Draws what belongs to a message inside its bubble. */
 export class MessageView {
   readonly #page: WhatsAppPage;
   readonly #drawn = new WeakMap<Element, MessageState>();
@@ -27,7 +37,8 @@ export class MessageView {
     this.#page.bubbleContent(id)?.querySelector(':scope > .tt-translation')?.remove();
   }
 
-  draw(id: string, state: MessageState, retry: () => void): void {
+  /** `act` is called by the button of the state: translate, translate again, try again. */
+  draw(id: string, state: MessageState, act: () => void): void {
     const content = this.#page.bubbleContent(id);
     if (!content) return;
     if (state.status === 'same') return this.remove(id);
@@ -39,13 +50,23 @@ export class MessageView {
     block.dataset.status = state.status;
     block.lang = 'tr';
     if (state.status === 'pending') block.textContent = 'Çevriliyor…';
+    if (state.status === 'offer') block.append(actionButton(content.ownerDocument, 'Çevir', act));
+    if (state.status === 'done' || state.status === 'original') {
+      const text = content.ownerDocument.createElement('span');
+      text.className = 'tt-text';
+      text.textContent = state.text;
+      block.append(text);
+    }
     if (state.status === 'done') {
-      block.dir = 'auto';
-      block.textContent = state.text;
+      const again = actionButton(content.ownerDocument, '', act);
+      again.classList.add('tt-again');
+      again.title = 'Yeniden çevir';
+      again.setAttribute('aria-label', 'Yeniden çevir');
+      block.append(again);
     }
     if (state.status === 'failed') {
       const detail = state.code === 'USAGE_LIMIT' && state.detail ? ` (${state.detail})` : '';
-      block.append(`${PROBLEMS[state.code]}${detail} `, retryButton(content.ownerDocument, retry));
+      block.append(`${PROBLEMS[state.code]}${detail} `, actionButton(content.ownerDocument, 'Tekrar dene', act));
     }
     this.#drawn.set(block, state);
     if (current) current.replaceWith(block);
@@ -57,14 +78,14 @@ function isSame(a: MessageState | undefined, b: MessageState): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-function retryButton(document: Document, retry: () => void): HTMLButtonElement {
+function actionButton(document: Document, text: string, act: () => void): HTMLButtonElement {
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = 'tt-retry';
-  button.textContent = 'Tekrar dene';
+  button.className = 'tt-action';
+  button.textContent = text;
   button.addEventListener('click', (event) => {
     event.stopPropagation();
-    retry();
+    act();
   });
   // WhatsApp acts on keys pressed inside a message row.
   button.addEventListener('keydown', (event) => {

@@ -19,6 +19,7 @@ export class OutgoingInterceptor {
   readonly #view: ComposeView;
   readonly #language: () => Language | null;
   readonly #translate: Translate;
+  readonly #onSent: (chatId: string, translation: string, original: string) => void;
   readonly #answerLimitMs: number;
 
   /** Set while the box is locked; aborting it gives the box back. */
@@ -31,12 +32,21 @@ export class OutgoingInterceptor {
     ...['pointerdown', 'mousedown', 'click'].map((type): [string, (event: Event) => void] => [type, (event) => this.#guardButtons(event)]),
   ];
 
-  constructor(window: Window, page: WhatsAppPage, view: ComposeView, language: () => Language | null, translate: Translate, answerLimitMs = ANSWER_LIMIT_MS) {
+  constructor(
+    window: Window,
+    page: WhatsAppPage,
+    view: ComposeView,
+    language: () => Language | null,
+    translate: Translate,
+    onSent: (chatId: string, translation: string, original: string) => void,
+    answerLimitMs = ANSWER_LIMIT_MS,
+  ) {
     this.#window = window;
     this.#page = page;
     this.#view = view;
     this.#language = language;
     this.#translate = translate;
+    this.#onSent = onSent;
     this.#answerLimitMs = answerLimitMs;
   }
 
@@ -80,7 +90,7 @@ export class OutgoingInterceptor {
   async #translateAndSend(language: Language): Promise<void> {
     const chatId = this.#page.openChat()?.id;
     const original = this.#page.readBox();
-    if (!original) return;
+    if (!original || chatId === undefined) return;
 
     const running = new AbortController();
     this.#running = running;
@@ -93,7 +103,7 @@ export class OutgoingInterceptor {
   }
 
   /** Returns what went wrong, or null when the message was sent or the owner cancelled. */
-  async #run(original: string, language: Language, chatId: string | undefined, cancelled: AbortSignal): Promise<string | null> {
+  async #run(original: string, language: Language, chatId: string, cancelled: AbortSignal): Promise<string | null> {
     const request = new AbortController();
     const response = await new Promise<HostResponse | 'cancelled' | 'timeout'>((resolve) => {
       const timer = setTimeout(() => resolve('timeout'), this.#answerLimitMs);
@@ -126,7 +136,10 @@ export class OutgoingInterceptor {
     try {
       const replaced = await this.#page.replaceBox(translation);
       const sameChat = () => this.#page.openChat()?.id === chatId;
-      if (replaced && sameChat() && (await this.#page.send())) return null;
+      if (replaced && sameChat() && (await this.#page.send())) {
+        this.#onSent(chatId, translation, original);
+        return null;
+      }
       if (!sameChat()) return 'Gönderirken sohbet değişti. Önceki sohbetin yazı kutusuna bakın.';
       const restored = await this.#page.replaceBox(original);
       const reason = replaced ? 'WhatsApp mesajı göndermedi.' : 'Çeviri yazı kutusuna yerleştirilemedi.';

@@ -7,15 +7,26 @@
   color: var(--WDS-content-default, inherit);
   font-size: 14px;
   line-height: 20px;
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.tt-translation[data-status='pending'] {
+.tt-text {
+  white-space: pre-wrap;
+}
+
+.tt-translation[data-status='pending'],
+.tt-translation[data-status='original'] {
   color: var(--WDS-content-deemphasized, inherit);
 }
 
-.tt-retry {
+/* An older message only offers its translation, so it gets no line of its own. */
+.tt-translation[data-status='offer'] {
+  margin-top: 2px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.tt-action {
   min-height: 24px;
   padding: 0 4px;
   border: 0;
@@ -29,9 +40,33 @@
   cursor: pointer;
 }
 
-.tt-retry:focus-visible {
+.tt-action:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 1px;
+}
+
+.tt-again {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  margin-inline-start: 4px;
+  padding: 0;
+  color: var(--WDS-content-deemphasized, inherit);
+  vertical-align: middle;
+}
+
+.tt-again::before {
+  content: '';
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin: auto;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.tt-again:hover {
+  color: var(--WDS-content-default, inherit);
 }
 
 .tt-notice {

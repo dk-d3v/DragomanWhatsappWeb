@@ -1,3 +1,5 @@
+import type { ContextMessage } from '../../shared/protocol.ts';
+
 /**
  * The only module that knows the structure of the WhatsApp Web page (ADR-0004).
  *
@@ -34,6 +36,8 @@ const SENDER = 'data-pre-plain-text';
 
 const REPLACE_LIMIT_MS = 800;
 const SEND_LIMIT_MS = 2000;
+/** A very long message adds cost to every request and little to the understanding. */
+const CONTEXT_TEXT_LIMIT = 600;
 
 export interface OpenChat {
   id: string;
@@ -86,6 +90,19 @@ export class WhatsAppPage {
       author,
       text: (body && textOf(body)) || null,
     };
+  }
+
+  /** The last messages before the given one, or before the end of the chat, oldest first. */
+  contextBefore(id: string | null, size: number): ContextMessage[] {
+    const ids = this.messageIds();
+    const context: ContextMessage[] = [];
+    for (let i = (id === null ? ids.length : ids.indexOf(id)) - 1; i >= 0 && context.length < size; i--) {
+      const message = this.readMessage(ids[i]!);
+      if (!message || message.text === null || message.author === 'unknown') continue;
+      const text = message.text.length > CONTEXT_TEXT_LIMIT ? `${message.text.slice(0, CONTEXT_TEXT_LIMIT)}…` : message.text;
+      context.unshift({ from: message.author, text });
+    }
+    return context;
   }
 
   /** The element inside the bubble that a translation can be appended to. */
@@ -155,7 +172,7 @@ export class WhatsAppPage {
   }
 
   #row(id: string): Element | undefined {
-    return this.#rows().find((row) => row.getAttribute('data-id') === id);
+    return this.#chat()?.querySelector(`[data-id=${JSON.stringify(id)}]`) ?? undefined;
   }
 
   #author(bubble: Element): ChatMessage['author'] {

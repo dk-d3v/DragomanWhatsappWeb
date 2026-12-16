@@ -80,3 +80,21 @@ describe('messages', () => {
     expect(page.readMessage('3A000000000000000018')!.text).toBeNull();
   });
 });
+
+describe('context', () => {
+  test('is the last messages with text, oldest first, with their author', () => {
+    const context = page.contextBefore(null, 3);
+    expect(context).toHaveLength(3);
+    expect(context.at(-1)).toEqual({ from: 'partner', text: page.readMessage('3A000000000000000018')!.text });
+    expect(context.map((c) => c.from)).toContain('owner');
+  });
+  test('ends before the given message and leaves out rows that are not drawn', () => {
+    const context = page.contextBefore('AC000000000000000000000000000006', 50);
+    expect(context.map((c) => c.from)).toEqual(['owner', 'owner', 'partner']);
+  });
+  test('can be switched off, and cuts very long messages', () => {
+    expect(page.contextBefore(null, 0)).toEqual([]);
+    row('3A000000000000000018').querySelector('[data-testid="selectable-text"]')!.textContent = 'a'.repeat(5000);
+    expect(page.contextBefore(null, 1)[0]!.text).toHaveLength(601);
+  });
+});

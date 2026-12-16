@@ -17,9 +17,11 @@ export class FakeStorage implements StorageArea {
     for (const [k, v] of Object.entries(items)) this.data.set(k, structuredClone(v));
     this.#emit(Object.fromEntries(Object.entries(items).map(([k, v]) => [k, { newValue: structuredClone(v) }])));
   }
-  async remove(key: string) {
-    this.data.delete(key);
-    this.#emit({ [key]: {} });
+  async remove(keys: string | string[]) {
+    for (const key of [keys].flat()) {
+      this.data.delete(key);
+      this.#emit({ [key]: {} });
+    }
   }
   #emit(changes: Record<string, { newValue?: unknown }>) { for (const l of this.#listeners) l(changes); }
 }
