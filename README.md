@@ -52,7 +52,7 @@ from its `dist` folder. After moving it, repeat steps 2 and 3.
 
 ## Use
 
-- **Choose a language.** The list in the header of a private chat switches translation on for that chat. "Çeviri kapalı" leaves the chat alone, and nothing of it is sent for translation.
+- **Choose a language.** The list in the header of a chat or a group switches translation on for that chat. "Çeviri kapalı" leaves the chat alone, and nothing of it is sent for translation.
 - **Incoming messages.** New messages, and the newest 20 when you open the chat, get a Turkish translation under them. Older ones have a "Çevir" button. The round arrow translates a message again.
 - **Sending.** Write Turkish and press Enter: the text is translated and sent. Your Turkish text stays visible to you under the message.
 
@@ -66,8 +66,13 @@ from its `dist` folder. After moving it, repeat steps 2 and 3.
   WhatsApp's own send button sends the text as it is, without translation. If anything goes wrong, nothing is sent and your text stays in the box.
 - **Settings.** Click the extension's icon in the Chrome toolbar: languages and your instructions for each, the model, how many earlier messages are sent along, and the status of every part.
 
-Group chats, voice messages and text in pictures are not translated. A group in
-which only one person has written so far may still show the language list.
+In a group every member's messages are translated into Turkish, and what you
+write goes out in the one language chosen for the group. The choice belongs to
+the name of the chat: when somebody renames the group, choose the language
+again, because until then Enter sends your text without translation. Members
+mentioned with @ stay mentioned in the translated message.
+
+Voice messages and text in pictures are not translated.
 
 ## Troubleshooting
 
@@ -80,7 +85,7 @@ Start with the **Durum** section at the end of the settings page.
 | "Claude kullanım sınırına ulaşıldı" | Wait for the reset of your plan's limit. Ctrl+Enter still sends without translation. Haiku and fewer earlier messages use less. |
 | "WhatsApp sayfası değişmiş olabilir" | WhatsApp changed its page. Enter sends without translation until `extension/src/page-adapter.ts` is adapted; the notice names the part. |
 | "Çeviri eklentisi güncellendi" | Reload the WhatsApp tab. |
-| No language list in a chat | Reload the tab. The list is not shown in groups. |
+| No language list in a chat | Reload the tab. |
 
 For a closer look, create an empty file named `log.on` in `dist\host` and reload
 the WhatsApp tab. The program then writes `host.log` there, with times and error

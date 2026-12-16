@@ -54,6 +54,38 @@ test('Enter translates the text and sends the translation', async () => {
   expect(sent).toEqual([['title:@partner', 'Hello', 'Merhaba']]);
 });
 
+test('mentioned members stay mentioned and their names are not given to the translator', async () => {
+  editor.set('\u200b111@lid\u200b pastayı getir');
+  editor.press('Enter');
+  expect(requests[0]!.text).toBe('@member1 pastayı getir');
+  let mentions: string[] = [];
+  editor.box.addEventListener('paste', () => setTimeout(() => { mentions = editor.mentions; }, 10));
+  answer(ok('Bring the cake, @member1')); await pause(400);
+  expect(editor.sent).toEqual(['Bring the cake, @Ann Lee']);
+  expect(mentions).toEqual(['\u200b111@lid\u200b']);
+  expect(sent).toEqual([['title:@partner', 'Bring the cake, @Ann Lee', '@Ann Lee pastayı getir']]);
+});
+
+test('a translation that lost a mention is not sent', async () => {
+  editor.set('\u200b111@lid\u200b pastayı getir');
+  editor.press('Enter');
+  answer(ok('Bring the cake')); await pause();
+  expect(editor.sent).toEqual([]);
+  expect(editor.text).toBe('@Ann Lee pastayı getir');
+  expect(editor.mentions).toHaveLength(1);
+  expect(status()).toContain('etiket');
+});
+
+test('when WhatsApp does not send, the mentions are put back with the Turkish text', async () => {
+  editor.set('\u200b111@lid\u200b pastayı getir');
+  editor.press('Enter');
+  editor.blocked = true;
+  answer(ok('Bring the cake, @member1')); await pause(2700);
+  expect(editor.sent).toEqual([]);
+  expect(editor.text).toBe('@Ann Lee pastayı getir');
+  expect(editor.mentions).toEqual(['\u200b111@lid\u200b']);
+});
+
 test('Enter in an empty box does nothing', () => {
   editor.press('Enter');
   expect(requests).toEqual([]);

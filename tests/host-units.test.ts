@@ -40,6 +40,12 @@ describe('request validation', () => {
     expect(parseRequest({ id: 's', type: 'status' })).toEqual({ id: 's', type: 'status' });
   });
 
+  test('keeps the number that tells the members of a group apart', () => {
+    const request = { ...valid, context: [{ from: 'partner', speaker: 2, text: 'x' }, { from: 'owner', text: 'y' }] };
+    expect(parseRequest(request)).toEqual(request);
+    expect(JSON.parse(requestMessage(parseRequest(request) as Parameters<typeof requestMessage>[0])).context).toEqual(request.context);
+  });
+
   test('accepts a cancel request and requires its target', () => {
     expect(parseRequest({ id: 'c', type: 'cancel', targetId: 'r-1' })).toEqual({ id: 'c', type: 'cancel', targetId: 'r-1' });
     expect(() => parseRequest({ id: 'c', type: 'cancel' })).toThrow();
@@ -54,6 +60,7 @@ describe('request validation', () => {
     ['unknown priority', { priority: 'urgent' }],
     ['a model that looks like an option', { model: '--dangerously-skip-permissions' }],
     ['bad context', { context: [{ from: 'stranger', text: 'x' }] }],
+    ...[0, 1.5, 'Ali'].map((speaker): [string, object] => [`speaker ${speaker}`, { context: [{ from: 'partner', speaker, text: 'x' }] }]),
     ['missing language', { language: '' }],
   ])('rejects %s', (_name, change) => {
     expect(() => parseRequest({ ...valid, ...change })).toThrow();

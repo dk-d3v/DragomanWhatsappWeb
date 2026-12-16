@@ -50,23 +50,15 @@ describe('messages', () => {
     expect(page.readMessage('AC000000000000000000000000000010')).toMatchObject({ author: 'owner' });
   });
   test('an author that cannot be determined is unknown', () => {
+    const page = new WhatsAppPage(document);
+    for (const tail of document.querySelectorAll('[data-testid="tail-out"]')) tail.remove();
     setSender('3A000000000000000018', 'Somebody');
     expect(page.readMessage('3A000000000000000018')).toMatchObject({ author: 'unknown' });
   });
-  test('two different senders on the other side mean a group, also after they were scrolled away', () => {
-    const page = new WhatsAppPage(document);
-    expect(page.isGroup()).toBe(false);
-    setSender('3A000000000000000005', 'Member');
-    expect(page.isGroup()).toBe(true);
-    row('3A000000000000000005').remove();
-    expect(page.isGroup()).toBe(true);
-    document.querySelector('[data-testid="conversation-info-header-chat-title"]')!.textContent = 'Other';
-    expect(page.isGroup()).toBe(false);
-  });
-  test('a private chat whose title differs from the sender name is not a group', () => {
+  test('a chat whose title differs from the sender name keeps its authors', () => {
     document.querySelector('[data-testid="conversation-info-header-chat-title"]')!.textContent = 'My friend';
-    expect(page.isGroup()).toBe(false);
     expect(page.readMessage('3A000000000000000005')).toMatchObject({ author: 'partner' });
+    expect(page.readMessage('3A000000000000000018')).toMatchObject({ author: 'partner' });
   });
   test('the text leaves out the quoted message and the time', () => {
     expect(page.readMessage('3A000000000000000007')!.text).toBe('Sample text 7');
@@ -78,6 +70,57 @@ describe('messages', () => {
   test('a message without text has null text', () => {
     row('3A000000000000000018').querySelector('[data-testid="selectable-text"]')!.remove();
     expect(page.readMessage('3A000000000000000018')!.text).toBeNull();
+  });
+});
+
+describe('group', () => {
+  let page: WhatsAppPage;
+  beforeEach(() => {
+    page = new WhatsAppPage(document);
+    document.querySelector('[data-testid="conversation-info-header-chat-title"]')!.textContent = 'Our group';
+    setSender('3A000000000000000014', 'Ann');
+    setSender('3A000000000000000015', 'Ann');
+    setSender('3A000000000000000017', 'Bob');
+    setSender('3A000000000000000018', 'Bob');
+  });
+
+  test('every member is a partner, and the owner stays the owner', () => {
+    for (const id of ['3A000000000000000014', '3A000000000000000015', '3A000000000000000017', '3A000000000000000018']) {
+      expect(page.readMessage(id)).toMatchObject({ author: 'partner' });
+    }
+    expect(page.readMessage('AC000000000000000000000000000010')).toMatchObject({ author: 'owner' });
+  });
+  test('a follow-up bubble keeps its author after the first bubbles left the page', () => {
+    page.readMessage('3A000000000000000018');
+    page.readMessage('AC000000000000000000000000000010');
+    for (const tail of document.querySelectorAll('[data-testid^="tail-"]')) tail.closest('[data-id]')!.remove();
+    expect(page.readMessage('3A000000000000000018')).toMatchObject({ author: 'partner' });
+    expect(page.readMessage('AC000000000000000000000000000010')).toMatchObject({ author: 'owner' });
+  });
+  test('a member whose first bubble was never drawn is a partner, because the owner is known', () => {
+    row('3A000000000000000017').remove();
+    expect(page.readMessage('3A000000000000000018')).toMatchObject({ author: 'partner' });
+  });
+  test('a follow-up bubble of a member with the name of the owner stays unknown', () => {
+    setSender('3A000000000000000017', 'Owner');
+    setSender('3A000000000000000018', 'Owner');
+    expect(page.readMessage('3A000000000000000018')).toMatchObject({ author: 'unknown' });
+  });
+  test('the context tells the members apart by number and holds no names', () => {
+    const context = page.contextBefore(null, 5);
+    expect(context.map(({ from, speaker }) => [from, speaker])).toEqual([
+      ['partner', 1], ['partner', 1], ['owner', undefined], ['partner', 2], ['partner', 2],
+    ]);
+    expect(JSON.stringify(context)).not.toMatch(/Ann|Bob/);
+  });
+  test('the open list of members counts as a suggestion, though the box does not point to it', () => {
+    page.messageBox()!.setAttribute('aria-activedescendant', '');
+    expect(page.isSuggesting()).toBe(false);
+    document.body.insertAdjacentHTML('beforeend', '<div><button><div data-testid="contact-mention-list-item"></div></button></div>');
+    expect(page.isSuggesting()).toBe(true);
+  });
+  test('a context with one partner has no numbers', () => {
+    expect(page.contextBefore(null, 2).some((message) => 'speaker' in message)).toBe(false);
   });
 });
 

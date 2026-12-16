@@ -63,7 +63,7 @@ const pageCheck = new PageCheck(
 /** The language of the open chat; null when the chat is to be left alone. */
 function currentLanguage(): Language | null {
   const chat = page.openChat();
-  return chat && !page.isGroup() ? chats.languageOf(chat.id) : null;
+  return chat ? chats.languageOf(chat.id) : null;
 }
 
 const wording = ({ name, prompt }: Language) => ({ language: name, prompt, model: chats.settings.model });
@@ -101,7 +101,7 @@ new OutgoingInterceptor(
 
 function drawControl(): void {
   const chat = page.openChat();
-  if (!chat || page.isGroup()) return removeLanguageControl(page);
+  if (!chat) return removeLanguageControl(page);
   drawLanguageControl(page, chats.settings.languages, chats.languageOf(chat.id)?.id ?? null, (languageId) => {
     chats.assign(chat, languageId).catch(() => {
       setNotice('storage', { text: 'Dil seçimi kaydedilemedi.', action: reload });

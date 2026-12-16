@@ -9,6 +9,8 @@ export type Priority = 'outgoing' | 'incoming';
 
 export interface ContextMessage {
   from: 'partner' | 'owner';
+  /** Tells the partners apart when the messages come from several, as in a group. Counted from 1. */
+  speaker?: number;
   text: string;
 }
 

@@ -1,4 +1,5 @@
 import type { ContextMessage } from '../../shared/protocol.ts';
+import { shown, type BoxPart } from './mentions.ts';
 
 /**
  * The only module that knows the structure of the WhatsApp Web page (ADR-0004).
@@ -17,9 +18,16 @@ import type { ContextMessage } from '../../shared/protocol.ts';
  *   another for the same chat, so it cannot serve as an id.
  * - The message box is a Lexical editor with one <p> per line. Setting its content
  *   or using the insertText command breaks on several lines; a paste event over a
- *   selection from the first to the last text works (Q2).
+ *   selection from the first to the last text works (Q2). The editor learns of the
+ *   selection with the selectionchange event; a paste before it can be added to the
+ *   old content instead of replacing it.
  * - The last footer button is the microphone while the box is empty and becomes
  *   the send button. Only the title of its icon tells them apart in any language.
+ * - In a group, "@" opens a list of members. It stands outside #main, and
+ *   aria-activedescendant of the message box stays empty while it is open.
+ * - A chosen member is a span with data-app-text-template, which holds a code for
+ *   the member. Copied text has the codes in place of the names under the type
+ *   application/whatsapp, and pasting that type makes mentions of them again.
  */
 const CHAT = '#main';
 const CHAT_TITLE = '[data-testid="conversation-info-header-chat-title"]';
@@ -36,7 +44,12 @@ const TAIL_OUT = '[data-testid="tail-out"]';
 const QUOTE = '[data-testid="quoted-message"]';
 const TEXT = '[data-testid="selectable-text"]';
 const SENDER = 'data-pre-plain-text';
+const MENTION_CHOICE = '[data-testid="contact-mention-list-item"]';
 
+const MENTION_CODE = 'data-app-text-template';
+const COPIED_TYPE = 'application/whatsapp';
+
+const SELECTION_LIMIT_MS = 200;
 const REPLACE_LIMIT_MS = 800;
 const SEND_LIMIT_MS = 2000;
 /** A very long message adds cost to every request and little to the understanding. */
@@ -55,8 +68,10 @@ export interface ChatMessage {
 
 export class WhatsAppPage {
   readonly #document: Document;
-  /** Chats in which messages of two people on the other side were seen. */
-  readonly #groups = new Set<string>();
+  /** The owner's name as messages show it. It is the same in every chat. */
+  readonly #owners = new Set<string>();
+  /** The names seen on the other side, by chat id. A group has several. */
+  readonly #partners = new Map<string, Set<string>>();
 
   constructor(document: Document) {
     this.#document = document;
@@ -67,16 +82,6 @@ export class WhatsAppPage {
     const title = normalize(chat?.querySelector(CHAT_TITLE)?.textContent ?? '');
     if (!chat || !title) return null;
     return { id: `title:${title}`, title };
-  }
-
-  /** A group shows itself once messages of two different partners have been on the page. */
-  isGroup(): boolean {
-    const id = this.openChat()?.id;
-    if (id === undefined) return false;
-    const partners = this.#tailedSenders(TAIL_IN);
-    partners.delete(null);
-    if (partners.size > 1) this.#groups.add(id);
-    return this.#groups.has(id);
   }
 
   messageIds(): string[] {
@@ -95,17 +100,27 @@ export class WhatsAppPage {
     };
   }
 
-  /** The last messages before the given one, or before the end of the chat, oldest first. */
+  /**
+   * The last messages before the given one, or before the end of the chat, oldest
+   * first. Several partners are told apart by number, so that no name is passed on.
+   */
   contextBefore(id: string | null, size: number): ContextMessage[] {
     const ids = this.messageIds();
     const context: ContextMessage[] = [];
+    const senders: (string | null)[] = [];
     for (let i = (id === null ? ids.length : ids.indexOf(id)) - 1; i >= 0 && context.length < size; i--) {
       const message = this.readMessage(ids[i]!);
       if (!message || message.text === null || message.author === 'unknown') continue;
       const text = message.text.length > CONTEXT_TEXT_LIMIT ? `${message.text.slice(0, CONTEXT_TEXT_LIMIT)}…` : message.text;
       context.unshift({ from: message.author, text });
+      senders.unshift(message.author === 'partner' ? senderOf(this.#row(ids[i]!)!) : null);
     }
-    return context;
+    const partners = [...new Set(senders.filter((sender) => sender !== null))];
+    if (partners.length < 2) return context;
+    return context.map((message, index) => {
+      const sender = senders[index]!;
+      return sender === null ? message : { ...message, speaker: partners.indexOf(sender) + 1 };
+    });
   }
 
   /** The element inside the bubble that a translation can be appended to. */
@@ -125,26 +140,40 @@ export class WhatsAppPage {
 
   /** True while a list of emoji or names is open and Enter picks from it. */
   isSuggesting(): boolean {
-    return Boolean(this.messageBox()?.getAttribute('aria-activedescendant'));
+    const box = this.messageBox();
+    return Boolean(box?.getAttribute('aria-activedescendant') || this.#document.querySelector(MENTION_CHOICE));
   }
 
   readBox(): string | null {
+    const parts = this.readParts();
+    return parts && evenOut(shown(parts));
+  }
+
+  /** The content with its mentions. Null without a message box. */
+  readParts(): BoxPart[] | null {
     const box = this.messageBox();
     if (!box) return null;
-    return [...box.children].map(lineOf).join('\n').replace(/\u00a0/g, ' ').trim();
+    return [...box.children].flatMap((line, index) => (index === 0 ? partsOf(line) : ['\n', ...partsOf(line)]));
   }
 
   /** Replaces the whole content. False when the box does not hold exactly the text afterwards. */
-  async replaceBox(text: string): Promise<boolean> {
+  async replaceBox(parts: BoxPart[]): Promise<boolean> {
     const box = this.messageBox();
     if (!box) return false;
     box.focus();
-    selectAll(box);
+    await selectAll(box);
+    if (this.messageBox() !== box) return false;
+    const text = evenOut(shown(parts));
+    const coded = evenOut(withCodes(parts));
     const data = new DataTransfer();
     data.setData('text/plain', text);
+    if (coded !== text) data.setData(COPIED_TYPE, coded);
     box.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
-    const wanted = text.replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ').trim();
-    return until(() => this.messageBox() === box && this.readBox() === wanted, REPLACE_LIMIT_MS);
+    const isReplaced = () => {
+      const now = this.readParts()!;
+      return evenOut(shown(now)) === text && evenOut(withCodes(now)) === coded;
+    };
+    return until(() => this.messageBox() === box && isReplaced(), REPLACE_LIMIT_MS);
   }
 
   /** Presses WhatsApp's send button. False when the message did not leave the box. */
@@ -215,14 +244,25 @@ export class WhatsAppPage {
     if (bubble.querySelector(TAIL_IN)) return 'partner';
     const sender = senderOf(bubble);
     if (sender === null) return 'unknown';
-    const isOwner = this.#tailedSenders(TAIL_OUT).has(sender);
-    const isPartner = this.#tailedSenders(TAIL_IN).has(sender) || sender === this.openChat()?.title;
+    const chat = this.openChat();
+    const partners = this.#learnSenders(chat?.id ?? '');
+    const isOwner = this.#owners.has(sender);
+    // Once the owner's name is known, every other name belongs to the other side.
+    const isPartner = partners.has(sender) || sender === chat?.title || (this.#owners.size > 0 && !isOwner);
     if (isOwner === isPartner) return 'unknown';
     return isOwner ? 'owner' : 'partner';
   }
 
-  #tailedSenders(tail: string): Set<string | null> {
-    return new Set(this.#rows().filter((row) => row.querySelector(tail)).map(senderOf));
+  /** Remembers who wrote the bubbles with a tail, because those leave the page when the chat is scrolled. */
+  #learnSenders(chatId: string): Set<string> {
+    const partners = this.#partners.get(chatId) ?? new Set<string>();
+    this.#partners.set(chatId, partners);
+    for (const row of this.#rows()) {
+      const names = row.querySelector(TAIL_OUT) ? this.#owners : row.querySelector(TAIL_IN) ? partners : null;
+      const sender = names && senderOf(row);
+      if (sender) names.add(sender);
+    }
+    return partners;
   }
 }
 
@@ -246,24 +286,44 @@ async function until(condition: () => boolean, limitMs: number): Promise<boolean
   return true;
 }
 
-/** The editor only follows a selection whose ends lie in text. */
-function selectAll(box: Element): void {
+/** The editor only follows a selection whose ends lie in text. Resolves when it has heard of it. */
+async function selectAll(box: Element): Promise<void> {
   const walker = box.ownerDocument.createTreeWalker(box, 4 /* text nodes */);
   const first = walker.nextNode();
   if (!first) return;
   let last = first;
   while (walker.nextNode()) last = walker.currentNode;
-  box.ownerDocument.getSelection()?.setBaseAndExtent(first, 0, last, last.nodeValue!.length);
+  const document = box.ownerDocument;
+  await new Promise<void>((resolve) => {
+    // There is no event when everything was selected already.
+    const timer = setTimeout(done, SELECTION_LIMIT_MS);
+    document.addEventListener('selectionchange', done);
+    function done(): void {
+      clearTimeout(timer);
+      document.removeEventListener('selectionchange', done);
+      resolve();
+    }
+    document.getSelection()?.setBaseAndExtent(first, 0, last, last.nodeValue!.length);
+  });
 }
 
 /** One paragraph of the message box. The editor fills an empty one with a managed <br>. */
-function lineOf(element: Element): string {
-  const read = (node: Node): string => {
-    if (node.nodeType === 3) return node.nodeValue ?? '';
-    if (node.nodeName === 'BR') return (node as Element).hasAttribute('data-lexical-managed-linebreak') ? '' : '\n';
-    return [...node.childNodes].map(read).join('');
-  };
-  return read(element);
+function partsOf(node: Node): BoxPart[] {
+  if (node.nodeType === 3) return [(node.nodeValue ?? '').replace(/\u00a0/g, ' ')];
+  const element = node as Element;
+  if (element.nodeName === 'BR') return element.hasAttribute('data-lexical-managed-linebreak') ? [] : ['\n'];
+  const code = element.getAttribute(MENTION_CODE);
+  if (code) return [{ name: element.textContent ?? '', code }];
+  return [...element.childNodes].flatMap(partsOf);
+}
+
+/** The content as WhatsApp copies it, with a code in place of each mentioned name. */
+function withCodes(parts: BoxPart[]): string {
+  return parts.map((part) => (typeof part === 'string' ? part : part.code)).join('');
+}
+
+function evenOut(text: string): string {
+  return text.replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ').trim();
 }
 
 /** Text as the reader sees it: emoji are images with the character in `alt`. */

@@ -30,7 +30,7 @@ These words are used with one meaning in all project documents.
 | Term | Meaning |
 |---|---|
 | owner | The single user of the product. Writes Turkish. |
-| partner | The other person in a WhatsApp chat. |
+| partner | The other person in a WhatsApp chat. In a group, every member except the owner. |
 | chat language | The language assigned by the owner to one chat, for example English. A chat without one is an unassigned chat. |
 | language prompt | Free text the owner writes in the settings for one language. It tells the translator how to translate to and from that language (tone, terms, rules). |
 | incoming message | A message written by the partner. Translated from the chat language into Turkish. |
@@ -63,7 +63,7 @@ Decided by the owner in the consultation of 2026-12-16.
 
 ### Out of scope for the first version
 
-- Group chats. The extension detects a group chat and does not offer a chat language there.
+- Several languages in one group. A group has one chat language, like a private chat. (Group chats themselves were out of scope at first; the owner added them on 2026-12-16.)
 - Voice messages and text inside images.
 - ChatGPT (through OpenAI's Codex CLI) and local models (through Ollama) as engines. The native host isolates the engine behind one module so one can be added later.
 - Browsers other than Chrome, and operating systems other than Windows.
@@ -309,8 +309,8 @@ whose partner is not a saved contact:
 
 - **Message id:** the `data-id` attribute of a message row. It is the bare message id. It no longer contains the partner's account id or the direction, which the first version of this design relied on.
 - **Chat id:** the page shows no account id, so the chat title is used, `title:<title>`. Renaming the contact therefore loses the chat's language, and two contacts with the same name share one. The label of the message box is not used: for the same chat it showed the phone number at one time and the title at another, on the same day.
-- **Author:** the first bubble of a run has a tail element for incoming or outgoing. Follow-up bubbles are matched by the sender name in `data-pre-plain-text`. When neither decides, the author is unknown and the message is not translated.
-- **Group chat:** messages of two different senders on the other side have been on the page. A single sender whose name differs from the title is not enough, because that can be a private chat with a renamed contact. A quiet group can therefore still offer the language choice. This is a deduction; no group chat was opened to confirm it.
+- **Author:** the first bubble of a run has a tail element for incoming or outgoing. Follow-up bubbles are matched by the sender name in `data-pre-plain-text` against the names seen on bubbles with a tail, which are remembered while the tab is open. Once the owner's name is known, any other name belongs to a partner. When nothing decides, the author is unknown and the message is not translated.
+- **Group chat:** treated like a private chat; nothing depends on recognising one. When the context holds messages of several partners, each gets a number (`speaker`) instead of a name. Any member allowed to rename the group can make it lose its language. A group opened on 2026-12-16 had the same page structure.
 - A message row outside the visible area can be an empty shell until it is scrolled to.
 
 The selectors and these facts are written down in `extension/src/page-adapter.ts`.
@@ -328,7 +328,9 @@ selection from the first to the last text of the box replaced one and several
 lines, empty lines, emoji and a link correctly. The browser's text insertion
 command lost the line breaks and is not used. The send button is found by the
 title of its icon, because its place is taken by the microphone while the box is
-empty. Enter reaches the extension before WhatsApp when it is captured on the window.
+empty. In a group, mentions are passed to the translator as "@member1" and pasted
+back in WhatsApp's own copy format, so they stay mentions
+([design](superpowers/specs/2026-12-16-group-chats-design.md)). Enter reaches the extension before WhatsApp when it is captured on the window.
 
 
 ### Page self-check
@@ -446,7 +448,7 @@ seconds outside the model call made above.
 
 | # | Question | Where it is settled |
 |---|---|---|
-| Q1 | Which element of the live WhatsApp Web page gives a stable chat id and message id, and how is a group chat recognised? | Answered 2026-12-16 in section 3, "Identifying a chat and a message"; still to confirm: a saved contact's chat and a group chat |
+| Q1 | Which element of the live WhatsApp Web page gives a stable chat id and message id, and how is a group chat recognised? (Recognising one is no longer needed.) | Answered 2026-12-16 in section 3, "Identifying a chat and a message"; a group chat was confirmed the same day; still to confirm: a saved contact's chat |
 | Q2 | Which method reliably replaces the content of WhatsApp's message box and sends it? | Replacing: answered 2026-12-16 in section 3, "Replacing the box content and sending". Sending: pressing WhatsApp's own send button sent 20 of 20 messages once each |
 | Q3 | How does Anthropic count `claude -p` use against a subscription, and is there a separate limit? | Answered 2026-12-16, see below |
 | Q4 | Is Haiku accurate enough on real chat text, or should the default be Sonnet at a higher delay? | Phase 3 |
@@ -474,6 +476,6 @@ the single user.
 ## 9. What to revisit later
 
 - A second engine (Codex CLI on a ChatGPT subscription, or a local model) if Claude limits become a problem. The native host's engine module is the only place that changes.
-- Group chats, once it is clear how languages mix in the owner's groups.
+- Several languages in one group, if the owner's groups turn out to need it.
 - A preview mode for outgoing messages as a per-chat option, if wrong translations get sent in practice.
 - Separate prompts for incoming and outgoing messages, if one prompt per language proves too coarse.

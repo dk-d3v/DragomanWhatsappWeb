@@ -32,7 +32,10 @@ export function parseRequest(value: unknown): HostRequest {
     id: value.id, type: 'translate', priority, direction, language, prompt, model,
     context: context.map((entry: unknown) => {
       check(isObject(entry) && (entry.from === 'partner' || entry.from === 'owner') && typeof entry.text === 'string', 'invalid context entry');
-      return { from: entry.from, text: entry.text };
+      const { from, text, speaker } = entry;
+      if (speaker === undefined) return { from, text };
+      check(typeof speaker === 'number' && Number.isInteger(speaker) && speaker >= 1, 'invalid speaker');
+      return { from, speaker, text };
     }),
     items: items.map((entry: unknown, index) => {
       check(isObject(entry) && isFilled(entry.key) && isFilled(entry.text), 'invalid item');

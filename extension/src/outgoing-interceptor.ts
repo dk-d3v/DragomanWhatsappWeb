@@ -1,5 +1,6 @@
 import type { HostResponse } from '../../shared/protocol.ts';
 import type { ComposeView } from './compose-view.ts';
+import { hideMentions, shown, type BoxPart } from './mentions.ts';
 import { PROBLEMS } from './message-view.ts';
 import type { WhatsAppPage } from './page-adapter.ts';
 import type { Language } from './settings.ts';
@@ -89,8 +90,8 @@ export class OutgoingInterceptor {
 
   async #translateAndSend(language: Language): Promise<void> {
     const chatId = this.#page.openChat()?.id;
-    const original = this.#page.readBox();
-    if (!original || chatId === undefined) return;
+    const original = this.#page.readParts();
+    if (!original || !this.#page.readBox() || chatId === undefined) return;
 
     const running = new AbortController();
     this.#running = running;
@@ -103,7 +104,9 @@ export class OutgoingInterceptor {
   }
 
   /** Returns what went wrong, or null when the message was sent or the owner cancelled. */
-  async #run(original: string, language: Language, chatId: string, cancelled: AbortSignal): Promise<string | null> {
+  async #run(original: BoxPart[], language: Language, chatId: string, cancelled: AbortSignal): Promise<string | null> {
+    const originalText = this.#page.readBox()!;
+    const { text, restore } = hideMentions(original);
     const request = new AbortController();
     const response = await new Promise<HostResponse | 'cancelled' | 'timeout'>((resolve) => {
       const timer = setTimeout(() => resolve('timeout'), this.#answerLimitMs);
@@ -113,7 +116,7 @@ export class OutgoingInterceptor {
         this.#view.clear();
         resolve('cancelled');
       });
-      void this.#translate(original, language, request.signal).then((answer) => {
+      void this.#translate(text, language, request.signal).then((answer) => {
         clearTimeout(timer);
         resolve(answer);
       });
@@ -126,18 +129,20 @@ export class OutgoingInterceptor {
       return PROBLEMS.TIMEOUT;
     }
     if (response.type === 'error') return PROBLEMS[response.code];
-    const translation = response.type === 'result' ? response.items[0]?.text : undefined;
-    if (!translation) return PROBLEMS.BAD_OUTPUT;
+    const answer = response.type === 'result' ? response.items[0]?.text : undefined;
+    if (!answer) return PROBLEMS.BAD_OUTPUT;
+    const translation = restore(answer);
+    if (!translation) return 'Çeviride bir @etiket kayboldu. Yeniden deneyin.';
 
     if (this.#page.openChat()?.id !== chatId) return 'Çeviri sürerken sohbet değişti. Yazınız önceki sohbette duruyor.';
-    if (this.#page.readBox() !== original) return 'Çeviri sürerken yazı değişti.';
+    if (this.#page.readBox() !== originalText) return 'Çeviri sürerken yazı değişti.';
 
     this.#acting = true;
     try {
       const replaced = await this.#page.replaceBox(translation);
       const sameChat = () => this.#page.openChat()?.id === chatId;
       if (replaced && sameChat() && (await this.#page.send())) {
-        this.#onSent(chatId, translation, original);
+        this.#onSent(chatId, shown(translation), originalText);
         return null;
       }
       if (!sameChat()) return 'Gönderirken sohbet değişti. Önceki sohbetin yazı kutusuna bakın.';

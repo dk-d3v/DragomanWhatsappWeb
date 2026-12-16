@@ -185,6 +185,7 @@ One question is answered from documentation, not from code:
 
 ## What the plan does not include
 
-Group chats, voice messages, text in images, other engines, other browsers and
-a preview mode are out of scope for this version (system design, sections 1
-and 9).
+Voice messages, text in images, other engines, other browsers and a preview
+mode are out of scope for this version (system design, sections 1 and 9).
+Group chats were left out of the phases and added afterwards
+([design](superpowers/specs/2026-12-16-group-chats-design.md)).

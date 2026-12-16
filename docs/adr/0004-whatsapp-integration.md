@@ -68,7 +68,7 @@ warning and normal WhatsApp behaviour returns.
 - The page structure has to be recorded from the live page before the adapter is written. It was not inspected during design (system design, open questions Q1 and Q2).
 - Saved copies of the relevant page parts become test fixtures, so a change in WhatsApp can be reproduced and fixed without a live chat.
 - The extension will need small repairs from time to time.
-- Group chats are recognised by the adapter and left alone.
+- Group chats were recognised by the adapter and left alone at first. Since 2026-12-16 they are translated like private chats ([design](../superpowers/specs/2026-12-16-group-chats-design.md)).
 
 ## Action items
 
