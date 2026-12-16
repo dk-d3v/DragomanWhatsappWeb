@@ -1,6 +1,6 @@
 # System design: Tarayıcı Translate
 
-Date: 2026-12-16. Status: proposed, waiting for the owner's approval.
+Date: 2026-12-16. Status: accepted; the owner started development on 2026-12-16.
 
 ## Summary
 
@@ -322,9 +322,10 @@ empty. Enter reaches the extension before WhatsApp when it is captured on the wi
 
 ### Page self-check
 
-On load and whenever a chat is opened, the page adapter verifies that it can
-find the chat header, the message list, the message box and the send button.
-When one is missing, the extension stops intercepting Enter in that tab, shows
+After every change of the page, in a chat with a language, the page adapter
+verifies that it can find the chat title, the message list, the messages with
+their text and sender, the message box and the send button. When one stays
+missing for 3 seconds, the extension stops intercepting Enter in that tab, shows
 a small warning in the chat header, and records which element failed for the
 status panel. A change in WhatsApp's page can then make the extension stop
 working, but it cannot make it send untranslated or wrong text.
@@ -415,6 +416,9 @@ messages; a batch of 10 incoming messages took 2.2 seconds.
 On the live page, opening the test chat translated 7 messages within 3.2 seconds.
 Opening it again showed them in under half a second without a request.
 
+The measurements of Q5 and Q6 (section 8) replace the estimate of 1.3 to 2
+seconds outside the model call made above.
+
 ## 7. Assumptions
 
 | # | Assumption |
@@ -435,8 +439,8 @@ Opening it again showed them in under half a second without a request.
 | Q2 | Which method reliably replaces the content of WhatsApp's message box and sends it? | Replacing: answered 2026-12-16 in section 3, "Replacing the box content and sending". Sending: pressing WhatsApp's own send button sent 20 of 20 messages once each |
 | Q3 | How does Anthropic count `claude -p` use against a subscription, and is there a separate limit? | Answered 2026-12-16, see below |
 | Q4 | Is Haiku accurate enough on real chat text, or should the default be Sonnet at a higher delay? | Phase 3 |
-| Q5 | Can the 1.3 to 2 seconds that `claude` spends outside the model call be reduced? | Phase 5 |
-| Q6 | Does `--json-schema` give a reliably shaped answer without adding delay, so the answer check can be simplified? | Phase 5 |
+| Q5 | Can the 1.3 to 2 seconds that `claude` spends outside the model call be reduced? | Answered 2026-12-16: there is nothing left to reduce. Over 24 requests the median outside the model call was 0.1 seconds |
+| Q6 | Does `--json-schema` give a reliably shaped answer without adding delay, so the answer check can be simplified? | Answered 2026-12-16: not adopted. All 24 answers had the right shape with it and all 24 without it, but it took a second turn, more than twice the output tokens and about 0.1 seconds longer |
 | Q7 | Does the native host registration made for Google Chrome also serve the development profile that the Chrome DevTools tool starts, and does WhatsApp Web stay linked in that profile between runs? | Answered 2026-12-16: yes to both. Chrome starts the native host from the development profile with the one registration, and WhatsApp Web stayed linked after a full browser restart. An extension loaded with `install_extension` does not survive that restart and has to be loaded again |
 
 **Answer to Q3** (Anthropic's documentation, read 2026-12-16). When Claude Code

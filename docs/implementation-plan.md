@@ -148,6 +148,8 @@ One question is answered from documentation, not from code:
 
 ## Phase 5: hardening and installation
 
+**Status:** built and checked in the development profile on 2026-12-16. The installation was followed from the README in a fresh copy, up to the registry entry, which was not written again. The usage limit and the missing login were checked only against the fake `claude`.
+
 **Builds**
 
 - The page self-check and the warning in the chat header.

@@ -71,4 +71,4 @@ once, at installation.
 
 1. [x] Generate the extension key pair and put the public key in `manifest.json` (phase 1).
 2. [x] Write `install.ps1` (phase 1).
-3. [ ] Write `uninstall.ps1` and add checks for Node.js, `claude` and a valid login to `install.ps1` (phase 5).
+3. [x] Write `uninstall.ps1` and add checks for Node.js, `claude` and a valid login to `install.ps1` (phase 5).
