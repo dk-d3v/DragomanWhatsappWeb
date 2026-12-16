@@ -1,0 +1,73 @@
+/** Messages exchanged by the extension and the native host (system design, section 3). */
+
+export const HOST_NAME = 'com.tarayicitranslate.host';
+export const HOST_VERSION = '0.1.0';
+export const MAX_ITEMS = 10;
+
+export type Direction = 'toPartner' | 'toOwner';
+export type Priority = 'outgoing' | 'incoming';
+
+export interface ContextMessage {
+  from: 'partner' | 'owner';
+  text: string;
+}
+
+export interface TranslationItem {
+  key: string;
+  text: string;
+}
+
+export interface TranslateRequest {
+  id: string;
+  type: 'translate';
+  priority: Priority;
+  direction: Direction;
+  language: string;
+  prompt: string;
+  model: string;
+  context: ContextMessage[];
+  items: TranslationItem[];
+}
+
+export interface StatusRequest {
+  id: string;
+  type: 'status';
+}
+
+export type HostRequest = TranslateRequest | StatusRequest;
+
+export type ErrorCode =
+  | 'HOST_UNREACHABLE'
+  | 'CLAUDE_NOT_FOUND'
+  | 'NOT_LOGGED_IN'
+  | 'USAGE_LIMIT'
+  | 'TIMEOUT'
+  | 'BAD_OUTPUT'
+  | 'WORKER_CRASHED'
+  | 'CANCELLED'
+  | 'BAD_REQUEST';
+
+export interface ResultResponse {
+  id: string;
+  type: 'result';
+  ms: number;
+  items: TranslationItem[];
+}
+
+export interface ErrorResponse {
+  id: string;
+  type: 'error';
+  code: ErrorCode;
+  message: string;
+}
+
+export interface StatusResponse {
+  id: string;
+  type: 'status';
+  hostVersion: string;
+  claudeVersion: string | null;
+  loggedIn: boolean;
+  workers: number;
+}
+
+export type HostResponse = ResultResponse | ErrorResponse | StatusResponse;

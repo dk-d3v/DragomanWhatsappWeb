@@ -1,0 +1,69 @@
+// @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { beforeEach, describe, expect, test } from 'vitest';
+import { WhatsAppPage } from '../extension/src/page-adapter.ts';
+
+const html = readFileSync('tests/fixtures/private-chat.html', 'utf8');
+const page = new WhatsAppPage(document);
+const row = (id: string) => document.querySelector(`[data-id="${id}"]`)!;
+const setSender = (id: string, name: string) =>
+  row(id).querySelector('[data-pre-plain-text]')!.setAttribute('data-pre-plain-text', `[18:01, 16.12.2026] ${name}: `);
+
+beforeEach(() => { document.body.innerHTML = html; });
+
+describe('open chat', () => {
+  test('is identified by the phone number in the message box label', () => {
+    expect(page.openChat()).toEqual({ id: 'tel:+905550000000', title: '@partner' });
+  });
+  test('falls back to the title, without invisible direction marks', () => {
+    document.querySelector('[data-testid="conversation-compose-box-input"]')!.setAttribute('aria-label', 'Type a message to Ayşe');
+    document.querySelector('[data-testid="conversation-info-header-chat-title"]')!.textContent = '‎Ayşe K ';
+    expect(page.openChat()).toEqual({ id: 'title:Ayşe K', title: 'Ayşe K' });
+  });
+  test('is null when no chat is open', () => {
+    document.body.innerHTML = '<div id="side"></div>';
+    expect(page.openChat()).toBeNull();
+    expect(page.messageIds()).toEqual([]);
+  });
+});
+
+describe('messages', () => {
+  test('ids are listed in page order', () => {
+    const ids = page.messageIds();
+    expect(ids).toHaveLength(18);
+    expect(ids[0]).toBe('3A000000000000000001');
+    expect(ids.at(-1)).toBe('3A000000000000000018');
+  });
+  test('a row whose content WhatsApp has not drawn cannot be read yet', () => {
+    expect(page.readMessage('3A000000000000000001')).toBeNull();
+  });
+  test('the tail of the bubble tells who wrote it', () => {
+    expect(page.readMessage('3A000000000000000005')).toMatchObject({ author: 'partner', fromGroup: false });
+    expect(page.readMessage('AC000000000000000000000000000006')).toMatchObject({ author: 'owner' });
+  });
+  test('a follow-up bubble without a tail is told by its sender', () => {
+    expect(row('3A000000000000000018').querySelector('[data-testid^="tail-"]')).toBeNull();
+    expect(page.readMessage('3A000000000000000018')).toMatchObject({ author: 'partner' });
+    expect(row('AC000000000000000000000000000010').querySelector('[data-testid^="tail-"]')).toBeNull();
+    expect(page.readMessage('AC000000000000000000000000000010')).toMatchObject({ author: 'owner' });
+  });
+  test('an author that cannot be determined is unknown', () => {
+    setSender('3A000000000000000018', 'Somebody');
+    expect(page.readMessage('3A000000000000000018')).toMatchObject({ author: 'unknown' });
+  });
+  test('a partner whose name differs from the chat title means a group', () => {
+    setSender('3A000000000000000005', 'Member');
+    expect(page.readMessage('3A000000000000000005')).toMatchObject({ author: 'partner', fromGroup: true });
+  });
+  test('the text leaves out the quoted message and the time', () => {
+    expect(page.readMessage('3A000000000000000007')!.text).toBe('Sample text 7');
+  });
+  test('the text keeps emoji and line breaks', () => {
+    row('3A000000000000000018').querySelector('[data-testid="selectable-text"]')!.innerHTML = 'Hi <img alt="🙂"><br>there';
+    expect(page.readMessage('3A000000000000000018')!.text).toBe('Hi 🙂\nthere');
+  });
+  test('a message without text has null text', () => {
+    row('3A000000000000000018').querySelector('[data-testid="selectable-text"]')!.remove();
+    expect(page.readMessage('3A000000000000000018')!.text).toBeNull();
+  });
+});

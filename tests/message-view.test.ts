@@ -1,0 +1,77 @@
+// @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { beforeEach, expect, test, vi } from 'vitest';
+import { MessageView, showNotice } from '../extension/src/message-view.ts';
+import { WhatsAppPage } from '../extension/src/page-adapter.ts';
+
+const id = '3A000000000000000018';
+let page: WhatsAppPage;
+let view: MessageView;
+const blocks = () => document.querySelectorAll(`[data-id="${id}"] .tt-translation`);
+
+beforeEach(() => {
+  document.body.innerHTML = readFileSync('tests/fixtures/private-chat.html', 'utf8');
+  page = new WhatsAppPage(document);
+  view = new MessageView(page);
+});
+
+test('the translation replaces the pending line in the same bubble', () => {
+  view.draw(id, { status: 'pending' }, () => {});
+  expect(blocks()[0]!.textContent).toBe('Çevriliyor…');
+  view.draw(id, { status: 'done', text: 'Merhaba\nDünya' }, () => {});
+  expect(blocks()).toHaveLength(1);
+  expect(blocks()[0]!.textContent).toBe('Merhaba\nDünya');
+  expect(blocks()[0]!.getAttribute('lang')).toBe('tr');
+});
+
+test('message text is never inserted as HTML', () => {
+  view.draw(id, { status: 'done', text: '<img src=x onerror=alert(1)>' }, () => {});
+  expect(blocks()[0]!.querySelector('img')).toBeNull();
+});
+
+test('drawing does not change the text read from the message', () => {
+  const before = page.readMessage(id)!.text;
+  view.draw(id, { status: 'done', text: 'Merhaba' }, () => {});
+  expect(page.readMessage(id)!.text).toBe(before);
+});
+
+test('an unchanged state is not drawn again, so the page observer comes to rest', async () => {
+  view.draw(id, { status: 'done', text: 'a' }, () => {});
+  const seen = vi.fn();
+  new MutationObserver(seen).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true });
+  view.draw(id, { status: 'done', text: 'a' }, () => {});
+  await Promise.resolve();
+  expect(seen).not.toHaveBeenCalled();
+});
+
+test('a failure names the problem and offers a retry that WhatsApp does not see', () => {
+  const retry = vi.fn();
+  const whatsapp = vi.fn();
+  document.querySelector('#main')!.addEventListener('keydown', whatsapp);
+  document.querySelector('#main')!.addEventListener('click', whatsapp);
+  view.draw(id, { status: 'failed', code: 'CLAUDE_NOT_FOUND', detail: '' }, retry);
+  expect(blocks()[0]!.textContent).toContain('Claude Code bu bilgisayarda bulunamadı.');
+  const button = blocks()[0]!.querySelector('button')!;
+  expect(button.textContent).toBe('Tekrar dene');
+  button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  button.click();
+  expect(retry).toHaveBeenCalledOnce();
+  expect(whatsapp).not.toHaveBeenCalled();
+});
+
+test('nothing is drawn for a hidden state or a missing row', () => {
+  view.draw(id, { status: 'pending' }, () => {});
+  view.draw(id, { status: 'same' }, () => {});
+  expect(blocks()).toHaveLength(0);
+  expect(() => view.draw('gone', { status: 'pending' }, () => {})).not.toThrow();
+});
+
+test('the notice appears once under the chat header and can be removed', () => {
+  showNotice(page, 'Sorun var');
+  showNotice(page, 'Sorun var');
+  const notices = document.querySelectorAll('[role="status"].tt-notice');
+  expect(notices).toHaveLength(1);
+  expect(notices[0]!.previousElementSibling!.tagName).toBe('HEADER');
+  showNotice(page, null);
+  expect(document.querySelector('.tt-notice')).toBeNull();
+});

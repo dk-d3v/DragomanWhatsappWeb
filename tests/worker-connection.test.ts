@@ -1,0 +1,41 @@
+import { expect, test } from 'vitest';
+import { WorkerConnection } from '../extension/src/worker-connection.ts';
+
+function setup() {
+  const ports: any[] = [];
+  const states: string[] = [];
+  let broken = false;
+  const connection = new WorkerConnection(() => {
+    if (broken) throw new Error('Extension context invalidated.');
+    const port: any = { sent: [], postMessage: (m: any) => port.sent.push(m), onMessage: { addListener: (f: any) => { port.message = f; } }, onDisconnect: { addListener: (f: any) => { port.die = f; } } };
+    ports.push(port);
+    return port;
+  }, (s) => states.push(s));
+  return { connection, ports, states, breakExtension: () => { broken = true; } };
+}
+
+test('answers and states are passed on', async () => {
+  const { connection, ports, states } = setup();
+  const answer = connection.request({ type: 'status' });
+  ports[0].message({ kind: 'state', state: 'connected' });
+  ports[0].message({ kind: 'response', ref: ports[0].sent[0].ref, response: { id: 'r', type: 'result', ms: 1, items: [] } });
+  expect(await answer).toMatchObject({ type: 'result' });
+  expect(states).toEqual(['connected']);
+});
+
+test('when the service worker stops, running requests fail and the port is opened again', async () => {
+  const { connection, ports } = setup();
+  const answer = connection.request({ type: 'status' });
+  ports[0].die();
+  expect(await answer).toMatchObject({ code: 'HOST_UNREACHABLE' });
+  expect(ports).toHaveLength(2);
+});
+
+test('a reloaded extension is reported once the old script loses its port', async () => {
+  const { connection, ports, states, breakExtension } = setup();
+  connection.open();
+  breakExtension();
+  ports[0].die();
+  expect(states).toEqual(['outdated']);
+  expect(await connection.request({ type: 'status' })).toMatchObject({ code: 'HOST_UNREACHABLE' });
+});
