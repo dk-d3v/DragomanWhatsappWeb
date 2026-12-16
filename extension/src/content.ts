@@ -47,6 +47,7 @@ const connection = new WorkerConnection(
       unreachable: { text: 'Çeviri programına ulaşılamıyor. Yeniden bağlanılıyor…', action: toStatus },
       outdated: { text: 'Çeviri eklentisi güncellendi.', action: reload },
     }[state]),
+  () => chrome.runtime?.id !== undefined,
 );
 
 const pageCheck = new PageCheck(
@@ -117,6 +118,7 @@ function scanSoon(): void {
     drawControl();
     translator.scan();
     originals.scan();
+    connection.check();
     pageCheck.scan();
     drawNotice();
   }, SCAN_DELAY_MS);

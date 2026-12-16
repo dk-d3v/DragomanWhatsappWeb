@@ -12,25 +12,34 @@ export interface WorkerPort {
 export class WorkerConnection {
   readonly #connect: () => WorkerPort;
   readonly #onState: (state: LinkState | 'outdated') => void;
+  readonly #isValid: () => boolean;
+  #isOutdated = false;
   #port: WorkerPort | null = null;
   #lastRef = 0;
   #waiting = new Map<number, (response: HostResponse) => void>();
 
-  constructor(connect: () => WorkerPort, onState: (state: LinkState | 'outdated') => void) {
+  /** `isValid` tells whether this script still belongs to the installed extension. */
+  constructor(connect: () => WorkerPort, onState: (state: LinkState | 'outdated') => void, isValid: () => boolean) {
     this.#connect = connect;
     this.#onState = onState;
+    this.#isValid = isValid;
+  }
+
+  /** Chrome does not tell a page that its extension was reloaded or removed, so this has to be asked. */
+  check(): void {
+    if (this.#isValid() || this.#isOutdated) return;
+    this.#setOutdated();
   }
 
   /** Chrome may stop the service worker; connecting starts it again. */
   open(): void {
-    if (this.#port) return;
+    this.check();
+    if (this.#port || this.#isOutdated) return;
     let port: WorkerPort;
     try {
       port = this.#connect();
     } catch {
-      // The extension was reloaded or removed; this copy of the script cannot reach the new one.
-      this.#onState('outdated');
-      return;
+      return this.#setOutdated();
     }
     this.#port = port;
     port.onMessage.addListener((message) => {
@@ -40,10 +49,21 @@ export class WorkerConnection {
     });
     port.onDisconnect.addListener(() => {
       this.#port = null;
-      for (const resolve of this.#waiting.values()) resolve(unreachable(''));
-      this.#waiting.clear();
+      this.#failWaiting();
       this.open();
     });
+  }
+
+  #setOutdated(): void {
+    this.#isOutdated = true;
+    this.#port = null;
+    this.#failWaiting();
+    this.#onState('outdated');
+  }
+
+  #failWaiting(): void {
+    for (const resolve of this.#waiting.values()) resolve(unreachable(''));
+    this.#waiting.clear();
   }
 
   /** Opens the options page at its status panel; a page cannot do that itself. */
