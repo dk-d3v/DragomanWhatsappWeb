@@ -13,8 +13,9 @@ translation.
 
 ## Status
 
-Phase 1 of the plan (incoming translation) is done. Phase 2 (outgoing) passed its
-checks in the development profile. This README will gain
+Phases 1 to 4 of the plan are built: translation in both directions, a language
+per chat, settings, history, cache and originals. Phase 5 (hardening) is open.
+This README will gain
 installation, use and troubleshooting sections in phase 5 of the plan.
 
 ## Documents

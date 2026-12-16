@@ -64,4 +64,4 @@ functions.
 ## Action items
 
 1. [x] Implement the storage functions for settings and chat assignments (phase 3).
-2. [ ] Implement the cache functions with the removal of old entries (phase 4).
+2. [x] Implement the cache functions with the removal of old entries (phase 4).

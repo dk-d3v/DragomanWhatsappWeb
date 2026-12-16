@@ -96,6 +96,8 @@ One question is answered from documentation, not from code:
 
 ## Phase 3: chat languages, settings and prompts
 
+**Status:** built and checked in the development profile on 2026-12-16. Open: Q4 (needs 30 real messages per language chosen by the owner), the browser restart check, a live incoming Arabic message, and the trial in the everyday profile.
+
 **Builds**
 
 - The chat language control in the chat header (F1) and the stored chat assignments.
@@ -120,6 +122,8 @@ One question is answered from documentation, not from code:
 - The header control must not be removed when WhatsApp redraws the header; the page adapter re-attaches it.
 
 ## Phase 4: context, history, cache and originals
+
+**Status:** passed in the development profile on 2026-12-16; still to be tried in the owner's everyday Chrome profile.
 
 **Builds**
 

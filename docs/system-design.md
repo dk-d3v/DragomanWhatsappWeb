@@ -280,7 +280,7 @@ Chrome's default 10 MB.
 |---|---|
 | `settings` | `{ model, contextSize, languages: [ { id, name, prompt } ] }` |
 | `chat:<chat id>` | `{ languageId, title }`. Absent for an unassigned chat. |
-| `tr:<message id>` | `{ text, languageId, at }`. Translation of an incoming message. |
+| `tr:<message id>` | `{ text, languageId, source, at }`. Translation of an incoming message. `source` is a short hash of the message text; an edited message is translated again. |
 | `orig:<message id>` | `{ text, at }`. Turkish original of an outgoing message. |
 
 The first installation creates two languages, English and Arabic, each with a
@@ -404,6 +404,16 @@ cancelled one took 2.15 seconds, because it waits for a new process.
 Outgoing translation on the live page (2026-12-16, 20 messages in the test chat,
 from Enter until the message box was empty): median 0.77 seconds, 0.70 to 0.90
 seconds. The target is a median of 3 seconds or less.
+
+Context (2026-12-16, through the built native host, Haiku). Ten made-up sentences
+whose meaning depends on an earlier message, twice each: 4 of 20 were right
+without context, 18 of 20 with it. A longer instruction on using the context was
+tried and scored 15 of 20, so it was not kept. The median delay of single
+messages was 0.76 seconds both without context and with 12 or 13 context
+messages; a batch of 10 incoming messages took 2.2 seconds.
+
+On the live page, opening the test chat translated 7 messages within 3.2 seconds.
+Opening it again showed them in under half a second without a request.
 
 ## 7. Assumptions
 
