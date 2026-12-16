@@ -10,8 +10,9 @@
  * - tail-in / tail-out mark the first bubble of a run of messages from one
  *   person. Follow-up bubbles have no tail.
  * - data-pre-plain-text is "[time, date] sender: " on every text message.
- * - The page shows no account id. The label of the message box contains the phone
- *   number when the chat is not titled with a saved contact name.
+ * - The page shows no account id, so the title is the only name a chat has. The
+ *   label of the message box showed the phone number at one time and the title at
+ *   another for the same chat, so it cannot serve as an id.
  * - The message box is a Lexical editor with one <p> per line. Setting its content
  *   or using the insertText command breaks on several lines; a paste event over a
  *   selection from the first to the last text works (Q2).
@@ -57,9 +58,7 @@ export class WhatsAppPage {
     const chat = this.#chat();
     const title = normalize(chat?.querySelector(CHAT_TITLE)?.textContent ?? '');
     if (!chat || !title) return null;
-    const label = chat.querySelector(MESSAGE_BOX)?.getAttribute('aria-label') ?? '';
-    const phone = /\+\d[\d\s()-]{6,}\d/.exec(normalize(label))?.[0].replace(/\D/g, '');
-    return { id: phone ? `tel:+${phone}` : `title:${title}`, title };
+    return { id: `title:${title}`, title };
   }
 
   messageIds(): string[] {

@@ -294,7 +294,7 @@ be stable. The live page was recorded on 2026-12-16 (Q1), in one private chat
 whose partner is not a saved contact:
 
 - **Message id:** the `data-id` attribute of a message row. It is the bare message id. It no longer contains the partner's account id or the direction, which the first version of this design relied on.
-- **Chat id:** the page shows no account id. The label of the message box contained the phone number, which gives `tel:<number>`. Without a number in the label the chat title is used, `title:<title>`. With a title as id, renaming the contact loses the chat's language, and two contacts with the same name share one.
+- **Chat id:** the page shows no account id, so the chat title is used, `title:<title>`. Renaming the contact therefore loses the chat's language, and two contacts with the same name share one. The label of the message box is not used: for the same chat it showed the phone number at one time and the title at another, on the same day.
 - **Author:** the first bubble of a run has a tail element for incoming or outgoing. Follow-up bubbles are matched by the sender name in `data-pre-plain-text`. When neither decides, the author is unknown and the message is not translated.
 - **Group chat:** the name of an incoming message's sender differs from the chat title. This is a deduction; no group chat was opened to confirm it.
 - A message row outside the visible area can be an empty shell until it is scrolled to.

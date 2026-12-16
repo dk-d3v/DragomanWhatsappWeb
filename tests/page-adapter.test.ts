@@ -12,11 +12,13 @@ const setSender = (id: string, name: string) =>
 beforeEach(() => { document.body.innerHTML = html; });
 
 describe('open chat', () => {
-  test('is identified by the phone number in the message box label', () => {
-    expect(page.openChat()).toEqual({ id: 'tel:+905550000000', title: '@partner' });
+  test('keeps its id when the label of the message box changes between number and name', () => {
+    const before = page.openChat();
+    document.querySelector('[data-testid="conversation-compose-box-input"]')!.setAttribute('aria-label', '@partner sohbetine bir mesaj yazın');
+    expect(page.openChat()).toEqual(before);
+    expect(before).toEqual({ id: 'title:@partner', title: '@partner' });
   });
-  test('falls back to the title, without invisible direction marks', () => {
-    document.querySelector('[data-testid="conversation-compose-box-input"]')!.setAttribute('aria-label', 'Type a message to Ayşe');
+  test('is identified by the title, without invisible direction marks', () => {
     document.querySelector('[data-testid="conversation-info-header-chat-title"]')!.textContent = '‎Ayşe K ';
     expect(page.openChat()).toEqual({ id: 'title:Ayşe K', title: 'Ayşe K' });
   });
