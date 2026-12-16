@@ -212,3 +212,11 @@ test('a message keeps the language and context of its chat when another chat is 
   expect(requests[0]).toMatchObject({ language: 'en', context: [{ text: 'before n1, 15' }] });
   expect(storage.data.get('tr:n1')).toMatchObject({ text: 'tr:Hello' });
 });
+
+test('asking for a message that is already in Turkish says so', async () => {
+  for (let i = 1; i <= 21; i++) rows.set(`p${i}`, partner(`t${i}`));
+  await settle();
+  respond = async (items) => ({ id: 'x', type: 'result', ms: 1, items });
+  actions.get('p1')!(); await vi.advanceTimersByTimeAsync(200);
+  expect(drawn.get('p1')).toEqual({ status: 'same', asked: true });
+});

@@ -24,6 +24,8 @@ interface Job {
   item: TranslationItem;
   language: Language;
   context: ContextMessage[];
+  /** The owner pressed a button for it. */
+  asked: boolean;
 }
 
 /**
@@ -129,11 +131,11 @@ export class IncomingTranslator {
     else if (this.#settled) this.#states.set(id, { status: 'offer' });
   }
 
-  #enqueue(id: string, language: Language): void {
+  #enqueue(id: string, language: Language, asked = false): void {
     this.#states.set(id, { status: 'pending' });
     // The context is read now, because another chat may be open when the batch goes out.
     const context = this.#parts.page.contextBefore(id, this.#parts.contextSize());
-    this.#batch.push({ item: { key: id, text: this.#texts.get(id)! }, language, context });
+    this.#batch.push({ item: { key: id, text: this.#texts.get(id)! }, language, context, asked });
     this.#batchTimer ??= setTimeout(() => this.#flush(), BATCH_MS);
   }
 
@@ -150,11 +152,12 @@ export class IncomingTranslator {
   async #translate(jobs: Job[]): Promise<void> {
     const { language, context } = jobs[0]!;
     const response = await this.#parts.send(jobs.map(({ item }) => item), language, context);
-    for (const { item } of jobs) {
+    for (const { item, asked } of jobs) {
       if (response.type === 'result') {
         const text = response.items.find(({ key }) => key === item.key)!.text;
         this.#parts.cache.putTranslation(item.key, item.text, text, language.id);
-        this.#states.set(item.key, finished(item.text, text));
+        const state = finished(item.text, text);
+        this.#states.set(item.key, state.status === 'same' && asked ? { ...state, asked } : state);
       } else if (response.type === 'error') {
         this.#states.set(item.key, { status: 'failed', code: response.code, detail: response.message });
       }
@@ -168,7 +171,7 @@ export class IncomingTranslator {
     this.#parts.view.draw(id, state, () => {
       const language = this.#parts.language();
       if (!language || this.#states.get(id)?.status === 'pending') return;
-      this.#enqueue(id, language);
+      this.#enqueue(id, language, true);
       this.#draw(id);
     });
   }

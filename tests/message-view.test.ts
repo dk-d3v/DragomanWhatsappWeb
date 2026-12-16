@@ -99,3 +99,10 @@ test('the Turkish original has no button', () => {
   expect(blocks()[0]!.textContent).toBe('Merhaba');
   expect(blocks()[0]!.querySelector('button')).toBeNull();
 });
+
+test('a message that needs no translation gets a word only when the owner asked', () => {
+  view.draw(id, { status: 'same', asked: true }, () => {});
+  expect(blocks()[0]!.textContent).toBe('Zaten Türkçe');
+  view.draw(id, { status: 'same' }, () => {});
+  expect(blocks()).toHaveLength(0);
+});

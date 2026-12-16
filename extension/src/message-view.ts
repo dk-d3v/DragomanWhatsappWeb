@@ -6,8 +6,8 @@ export type MessageState =
   | { status: 'offer' }
   | { status: 'pending' }
   | { status: 'done'; text: string }
-  /** The translation equals the message, so there is nothing to add. */
-  | { status: 'same' }
+  /** The translation equals the message. Said only when the owner asked for it. */
+  | { status: 'same'; asked?: true }
   | { status: 'failed'; code: ErrorCode; detail: string }
   /** The Turkish text of a message the owner sent. */
   | { status: 'original'; text: string };
@@ -41,7 +41,7 @@ export class MessageView {
   draw(id: string, state: MessageState, act: () => void): void {
     const content = this.#page.bubbleContent(id);
     if (!content) return;
-    if (state.status === 'same') return this.remove(id);
+    if (state.status === 'same' && !state.asked) return this.remove(id);
     const current = content.querySelector(':scope > .tt-translation');
     if (current && isSame(this.#drawn.get(current), state)) return;
 
@@ -49,6 +49,7 @@ export class MessageView {
     block.className = 'tt-translation';
     block.dataset.status = state.status;
     block.lang = 'tr';
+    if (state.status === 'same') block.textContent = 'Zaten Türkçe';
     if (state.status === 'pending') block.textContent = 'Çevriliyor…';
     if (state.status === 'offer') block.append(actionButton(content.ownerDocument, 'Çevir', act));
     if (state.status === 'done' || state.status === 'original') {

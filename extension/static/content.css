@@ -15,6 +15,7 @@
 }
 
 .tt-translation[data-status='pending'],
+.tt-translation[data-status='same'],
 .tt-translation[data-status='original'] {
   color: var(--WDS-content-deemphasized, inherit);
 }
