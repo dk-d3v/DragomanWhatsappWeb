@@ -17,6 +17,8 @@ interface Parts {
   /** The language of the open chat, or null when it is not to be translated. */
   language: () => Language | null;
   contextSize: () => number;
+  /** Told once when the usage limit is reached, and with null when translating works again. */
+  onLimit: (detail: string | null) => void;
   send: (items: TranslationItem[], language: Language, context: ContextMessage[]) => Promise<HostResponse>;
 }
 
@@ -45,6 +47,7 @@ export class IncomingTranslator {
   readonly #states = new Map<string, MessageState>();
   /** The wording each state belongs to. */
   readonly #texts = new Map<string, string>();
+  #isLimited = false;
   #batch: Job[] = [];
   #batchTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -152,12 +155,19 @@ export class IncomingTranslator {
   async #translate(jobs: Job[]): Promise<void> {
     const { language, context } = jobs[0]!;
     const response = await this.#parts.send(jobs.map(({ item }) => item), language, context);
+    const isLimited = response.type === 'error' && response.code === 'USAGE_LIMIT';
+    if (isLimited !== this.#isLimited && (isLimited || response.type === 'result')) {
+      this.#isLimited = isLimited;
+      this.#parts.onLimit(isLimited ? response.message : null);
+    }
     for (const { item, asked } of jobs) {
       if (response.type === 'result') {
         const text = response.items.find(({ key }) => key === item.key)!.text;
         this.#parts.cache.putTranslation(item.key, item.text, text, language.id);
         const state = finished(item.text, text);
         this.#states.set(item.key, state.status === 'same' && asked ? { ...state, asked } : state);
+      } else if (isLimited) {
+        this.#states.set(item.key, { status: 'offer' }); // The notice in the header says why.
       } else if (response.type === 'error') {
         this.#states.set(item.key, { status: 'failed', code: response.code, detail: response.message });
       }

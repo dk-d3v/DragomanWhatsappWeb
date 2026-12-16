@@ -16,6 +16,7 @@ let language: Language | null;
 let requests: { items: TranslationItem[]; language: string; context: ContextMessage[] }[];
 let respond: (items: TranslationItem[]) => Promise<HostResponse>;
 let storage: FakeStorage;
+let limits: (string | null)[];
 let translator: IncomingTranslator;
 
 const english = { id: 'en', name: 'İngilizce', prompt: 'p' };
@@ -40,6 +41,7 @@ function open() {
     cache,
     language: () => language,
     contextSize: () => 15,
+    onLimit: (detail) => limits.push(detail),
     send: (items, used, context) => { requests.push({ items, language: used.id, context }); return respond(items); },
   });
 }
@@ -48,7 +50,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   chat = { id: 'title:P', title: 'P' };
   rows = new Map();
-  drawn = new Map(); actions = new Map(); requests = []; removed = [];
+  drawn = new Map(); actions = new Map(); requests = []; removed = []; limits = [];
   language = english; respond = ok; storage = new FakeStorage();
   open();
 });
@@ -219,4 +221,16 @@ test('asking for a message that is already in Turkish says so', async () => {
   respond = async (items) => ({ id: 'x', type: 'result', ms: 1, items });
   actions.get('p1')!(); await vi.advanceTimersByTimeAsync(200);
   expect(drawn.get('p1')).toEqual({ status: 'same', asked: true });
+});
+
+test('the usage limit is reported once, the messages only offer a translation, and it is cleared by the next success', async () => {
+  respond = async () => ({ id: 'x', type: 'error', code: 'USAGE_LIMIT', message: 'resets 6pm' });
+  for (let i = 1; i <= 15; i++) rows.set(`p${i}`, partner(`t${i}`));
+  await settle();
+  expect(limits).toEqual(['resets 6pm']);
+  expect(drawn.get('p15')).toEqual({ status: 'offer' });
+  respond = ok;
+  actions.get('p15')!(); await vi.advanceTimersByTimeAsync(200);
+  expect(limits).toEqual(['resets 6pm', null]);
+  expect(drawn.get('p15')).toEqual({ status: 'done', text: 'tr:t15' });
 });

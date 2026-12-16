@@ -95,19 +95,31 @@ function actionButton(document: Document, text: string, act: () => void): HTMLBu
   return button;
 }
 
-/** Shows one message under the chat header, or removes it when the text is null. */
-export function showNotice(page: WhatsAppPage, text: string | null): void {
+export interface Notice {
+  text: string;
+  action?: { text: string; run: () => void };
+}
+
+/** Shows one notice under the chat header, or at the top of the page when there is no header. Null removes it. */
+export function showNotice(page: WhatsAppPage, notice: Notice | null): void {
+  const body = page.body();
   const header = page.header();
-  const current = header?.parentElement?.querySelector(':scope > .tt-notice');
-  if (text === null) {
+  const current = body.querySelector<HTMLElement>('.tt-notice');
+  if (!notice) {
     current?.remove();
     return;
   }
-  if (!header || current?.textContent === text) return;
-  const notice = current ?? header.ownerDocument.createElement('div');
-  notice.className = 'tt-notice';
-  notice.setAttribute('role', 'status');
-  notice.setAttribute('lang', 'tr');
-  if (!current) header.after(notice);
-  notice.textContent = text;
+  const inPlace = header ? current?.previousElementSibling === header : current?.parentElement === body;
+  if (current && inPlace && current.dataset.text === notice.text) return;
+
+  const element = body.ownerDocument.createElement('div');
+  element.className = 'tt-notice';
+  element.dataset.text = notice.text;
+  element.setAttribute('role', 'status');
+  element.lang = 'tr';
+  current?.remove();
+  if (header) header.after(element);
+  else body.prepend(element);
+  element.textContent = notice.text;
+  if (notice.action) element.append(' ', actionButton(body.ownerDocument, notice.action.text, notice.action.run));
 }

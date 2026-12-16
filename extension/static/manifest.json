@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Tarayıcı Translate",
-  "version": "0.3.0",
+  "version": "1.0.0",
   "description": "WhatsApp Web sohbetlerini çevirir.",
   "minimum_chrome_version": "130",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtLALDHADubjNKS4JZF8RJDgUsmYv5owMnreWQxb1goOetq3I+pbdr3q3pZep295LteBSzToWp9CYXwj+XN6Z5nNUrmYTnIuANzlII6uYo2C+qK83X5ZeEWWNYH4TW++3NXp5JAoqjzWD+pGv3MrpYyFss0TBLCdnx3nbF1C/lQRcA/QhzyZq0S3iCBkUZm7AgCliIS17cTwu1vNHGlQR2ePr2IcN/faRVPar7w+TeYEYT89VDrvKe2DUFGwacDVduqSDL0avGo3Yf+bainvFyZo0KQHb9n+2Q8ZUoYtlMaiBHvpFHxDMLJlj6mrU2UwsomZnRIvsBReZqP3jXLvp1QIDAQAB",

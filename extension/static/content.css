@@ -133,3 +133,10 @@ footer[data-tt-locked] [data-testid='conversation-compose-box-input'] {
   outline: 2px solid var(--WDS-content-action-emphasized, currentColor);
   outline-offset: 2px;
 }
+
+/* Only when the chat header was not found. */
+body > .tt-notice {
+  position: fixed;
+  z-index: 1000;
+  inset: 0 0 auto;
+}

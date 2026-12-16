@@ -46,6 +46,12 @@ export class WorkerConnection {
     });
   }
 
+  /** Opens the options page at its status panel; a page cannot do that itself. */
+  openStatus(): void {
+    this.open();
+    this.#port?.postMessage({ openStatus: true });
+  }
+
   request(request: RequestBody, signal?: AbortSignal): Promise<HostResponse> {
     this.open();
     const port = this.#port;

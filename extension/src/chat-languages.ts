@@ -41,6 +41,11 @@ export class ChatLanguages {
     return this.#settings.languages.find((language) => language.id === id) ?? null;
   }
 
+  /** True when at least one chat is translated. */
+  hasAny(): boolean {
+    return [...this.#assignments.keys()].some((chatId) => this.languageOf(chatId) !== null);
+  }
+
   /** The change event of the storage brings the new assignment into effect. */
   async assign(chat: OpenChat, languageId: string | null): Promise<void> {
     if (languageId === null) await this.#storage.remove(chatKey(chat.id));

@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -7,6 +7,8 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import { ClaudeEngine } from '../host/engine.ts';
 import { encodeFrame, FrameDecoder } from '../host/framing.ts';
 import { runHost } from '../host/host.ts';
+import { openLog } from '../host/log.ts';
+import { HOST_VERSION } from '../shared/protocol.ts';
 
 const fake = fileURLToPath(new URL('./fake-claude.mjs', import.meta.url));
 let dir: string;
@@ -29,7 +31,7 @@ function start(options: { command?: string | null; timeoutMs?: number; startDela
     env: { ...process.env, FAKE_CLAUDE_DIR: dir, FAKE_START_DELAY_MS: String(options.startDelayMs ?? 0), ANTHROPIC_API_KEY: 'secret' },
     timeLimitsMs: { outgoing: options.timeoutMs ?? 10_000, incoming: options.timeoutMs ?? 10_000 },
   });
-  done = runHost(input, output, engine);
+  done = runHost(input, output, engine, openLog(dir));
 }
 
 const send = (message: unknown) => input.write(encodeFrame(message));
@@ -132,7 +134,7 @@ test('an invalid request is answered with BAD_REQUEST and its id', async () => {
 test('status reports the versions and the login', async () => {
   start();
   send({ id: 's', type: 'status' });
-  expect(await reply('s')).toMatchObject({ type: 'status', hostVersion: '0.1.0', claudeVersion: '9.9.9', loggedIn: true });
+  expect(await reply('s')).toMatchObject({ type: 'status', hostVersion: HOST_VERSION, claudeVersion: '9.9.9', loggedIn: true });
 });
 
 test('the host ends and stops its worker when Chrome closes the connection', async () => {
@@ -197,4 +199,23 @@ test('a worker is replaced after 20 requests, with no failed or delayed request'
   expect(results.every((r) => r.type === 'result')).toBe(true);
   expect(Math.max(...results.slice(1).map((r) => r.ms))).toBeLessThan(400);
   expect(engine.workerCount).toBe(1);
+});
+
+test('the log is off by default', async () => {
+  start();
+  send(request('1', 'Hello')); await reply('1');
+  expect(existsSync(join(dir, 'host.log'))).toBe(false);
+});
+
+test('a switched-on log names events, codes and times but never message text', async () => {
+  writeFileSync(join(dir, 'log.on'), '');
+  start();
+  send(request('1', 'Secret words', { context: [{ from: 'owner', text: 'Private past' }], prompt: 'My guidance' }));
+  send(request('2', 'GARBAGE'));
+  await reply('1'); await reply('2');
+  const log = readFileSync(join(dir, 'host.log'), 'utf8');
+  expect(log).toMatch(/1 translate incoming toOwner items=1 context=1 model=haiku/);
+  expect(log).toMatch(/1 result ms=\d+/);
+  expect(log).toMatch(/2 error BAD_OUTPUT ms=\d+/);
+  expect(log).not.toMatch(/Secret|Private|guidance|GARBAGE/);
 });

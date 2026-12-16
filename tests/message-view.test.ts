@@ -67,11 +67,16 @@ test('nothing is drawn for a hidden state or a missing row', () => {
 });
 
 test('the notice appears once under the chat header and can be removed', () => {
-  showNotice(page, 'Sorun var');
-  showNotice(page, 'Sorun var');
+  const open = vi.fn();
+  showNotice(page, { text: 'Sorun var', action: { text: 'Durumu göster', run: open } });
+  showNotice(page, { text: 'Sorun var', action: { text: 'Durumu göster', run: open } });
   const notices = document.querySelectorAll('[role="status"].tt-notice');
   expect(notices).toHaveLength(1);
   expect(notices[0]!.previousElementSibling!.tagName).toBe('HEADER');
+  notices[0]!.querySelector('button')!.click();
+  expect(open).toHaveBeenCalledOnce();
+  showNotice(page, { text: 'Başka' });
+  expect(document.querySelector('.tt-notice')!.textContent).toBe('Başka');
   showNotice(page, null);
   expect(document.querySelector('.tt-notice')).toBeNull();
 });
@@ -105,4 +110,16 @@ test('a message that needs no translation gets a word only when the owner asked'
   expect(blocks()[0]!.textContent).toBe('Zaten Türkçe');
   view.draw(id, { status: 'same' }, () => {});
   expect(blocks()).toHaveLength(0);
+});
+
+test('without a chat header the notice still appears on the page, and moves back later', () => {
+  const header = document.querySelector('header')!;
+  const parent = header.parentElement!;
+  header.remove();
+  showNotice(page, { text: 'Sorun var' });
+  expect(document.body.querySelector(':scope > .tt-notice')!.textContent).toBe('Sorun var');
+  parent.prepend(header);
+  showNotice(page, { text: 'Sorun var' });
+  expect(document.querySelectorAll('.tt-notice')).toHaveLength(1);
+  expect(header.nextElementSibling!.className).toBe('tt-notice');
 });

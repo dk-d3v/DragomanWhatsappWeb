@@ -13,10 +13,92 @@ translation.
 
 ## Status
 
-Phases 1 to 4 of the plan are built: translation in both directions, a language
-per chat, settings, history, cache and originals. Phase 5 (hardening) is open.
-This README will gain
-installation, use and troubleshooting sections in phase 5 of the plan.
+All five phases of the plan are built. What was checked, and what is still open,
+is recorded in the [implementation plan](docs/implementation-plan.md).
+
+## Requirements
+
+- Windows 11 and Google Chrome 130 or newer
+- [Node.js](https://nodejs.org) 22 or newer
+- [Claude Code](https://code.claude.com/docs) installed as `claude.exe` and logged in with a Claude subscription
+
+## Installation
+
+1. In the project folder, install the build tools and build:
+
+   ```powershell
+   npm ci
+   ```
+
+   ```powershell
+   npm run build
+   ```
+
+2. Register the translation program for Chrome, in your own terminal:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File scripts\install.ps1
+   ```
+
+   It checks Node.js, Claude Code and the login, tries the program, and writes
+   one registry entry for your Windows user. It ends with a green line.
+
+3. In Chrome, open `chrome://extensions`, switch on **Developer mode**, choose
+   **Load unpacked** and select the folder `dist\extension`.
+4. Open or reload <https://web.whatsapp.com>.
+
+Keep the project folder where it is: Chrome runs the extension and the program
+from its `dist` folder. After moving it, repeat steps 2 and 3.
+
+## Use
+
+- **Choose a language.** The list in the header of a private chat switches translation on for that chat. "Çeviri kapalı" leaves the chat alone, and nothing of it is sent for translation.
+- **Incoming messages.** New messages, and the newest 20 when you open the chat, get a Turkish translation under them. Older ones have a "Çevir" button. The round arrow translates a message again.
+- **Sending.** Write Turkish and press Enter: the text is translated and sent. Your Turkish text stays visible to you under the message.
+
+  | Key | What it does |
+  |---|---|
+  | Enter | Translates and sends |
+  | Ctrl+Enter | Sends the text as it is |
+  | Shift+Enter | New line |
+  | Esc | Cancels a running translation |
+
+  WhatsApp's own send button sends the text as it is, without translation. If anything goes wrong, nothing is sent and your text stays in the box.
+- **Settings.** Click the extension's icon in the Chrome toolbar: languages and your instructions for each, the model, how many earlier messages are sent along, and the status of every part.
+
+Group chats, voice messages and text in pictures are not translated. A group in
+which only one person has written so far may still show the language list.
+
+## Troubleshooting
+
+Start with the **Durum** section at the end of the settings page.
+
+| What you see | What to do |
+|---|---|
+| "Çeviri programına ulaşılamıyor" | Run `scripts\install.ps1` again. If it succeeds, reload the WhatsApp tab. |
+| "Claude Code'da oturum açın" | Run `claude` in a terminal, log in, then press "Tekrar dene". |
+| "Claude kullanım sınırına ulaşıldı" | Wait for the reset of your plan's limit. Ctrl+Enter still sends without translation. Haiku and fewer earlier messages use less. |
+| "WhatsApp sayfası değişmiş olabilir" | WhatsApp changed its page. Enter sends without translation until `extension/src/page-adapter.ts` is adapted; the notice names the part. |
+| "Çeviri eklentisi güncellendi" | Reload the WhatsApp tab. |
+| No language list in a chat | Reload the tab. The list is not shown in groups. |
+
+For a closer look, create an empty file named `log.on` in `dist\host` and reload
+the WhatsApp tab. The program then writes `host.log` there, with times and error
+codes and without message text. Delete `log.on` to switch it off.
+
+## Update and removal
+
+After a change of the code: `npm run build`, then the reload arrow of the
+extension in `chrome://extensions`, then reload the WhatsApp tab.
+
+To remove it, run
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\uninstall.ps1
+```
+
+and remove the extension in `chrome://extensions`. That also deletes its settings
+and stored translations.
 
 ## Documents
 
@@ -32,9 +114,3 @@ installation, use and troubleshooting sections in phase 5 of the plan.
   - [ADR-0007](docs/adr/0007-language-and-tooling.md): TypeScript, esbuild, Vitest
   - [ADR-0008](docs/adr/0008-browser-storage.md): all data in `chrome.storage.local`
   - [ADR-0009](docs/adr/0009-development-browser-tool.md): the Chrome DevTools tool for inspecting and checking during development
-
-## Requirements to run it (once built)
-
-- Windows 11 and Google Chrome
-- Node.js
-- Claude Code installed and logged in with a Claude subscription

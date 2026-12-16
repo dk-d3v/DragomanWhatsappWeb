@@ -1,7 +1,7 @@
 /** Messages exchanged by the extension and the native host (system design, section 3). */
 
 export const HOST_NAME = 'com.tarayicitranslate.host';
-export const HOST_VERSION = '0.1.0';
+export const HOST_VERSION = '1.0.0';
 export const MAX_ITEMS = 10;
 
 export type Direction = 'toPartner' | 'toOwner';

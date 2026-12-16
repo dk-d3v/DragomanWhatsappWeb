@@ -23,8 +23,11 @@ import type { ContextMessage } from '../../shared/protocol.ts';
  */
 const CHAT = '#main';
 const CHAT_TITLE = '[data-testid="conversation-info-header-chat-title"]';
+const MESSAGE_LIST = '[data-testid="conversation-panel-messages"]';
+const SELECTED_CHAT = '#pane-side [aria-selected="true"]';
 const MESSAGE_BOX = '[data-testid="conversation-compose-box-input"]';
 const SEND_ICON = 'ic-send-filled';
+const VOICE_ICON = 'ic-mic';
 const ROW = '[data-id]';
 const BUBBLE = '[data-testid="msg-container"]';
 const HEADER_INFO = '[data-testid="conversation-info-header"]';
@@ -161,6 +164,38 @@ export class WhatsAppPage {
   /** The part of the chat header with the picture and the name. */
   headerInfo(): Element | null {
     return this.header()?.querySelector(HEADER_INFO) ?? null;
+  }
+
+  /** The parts of the open chat that cannot be found, in the owner's words. */
+  missingParts(): string[] {
+    const chat = this.#chat();
+    if (!chat) return this.#document.querySelector(SELECTED_CHAT) ? ['açık sohbet'] : [];
+    const missing: string[] = [];
+    if (!this.openChat() || !this.headerInfo()) missing.push('sohbet başlığı');
+
+    const area = this.composeArea();
+    if (!area) missing.push('mesaj kutusu');
+    else if (![...area.querySelectorAll('button svg title')].some((icon) => icon.textContent === SEND_ICON || icon.textContent === VOICE_ICON)) {
+      missing.push('gönder düğmesi');
+    }
+
+    const list = chat.querySelector(MESSAGE_LIST);
+    if (!list) return [...missing, 'mesaj listesi'];
+    // A chat may hold only a few rows or notes of WhatsApp, so a verdict on messages needs enough of them.
+    const rows = this.#rows();
+    const bubbles = rows.flatMap((row) => row.querySelector(BUBBLE) ?? []);
+    if (rows.length === 0 && list.querySelectorAll('[role="row"]').length >= 5) missing.push('mesajlar');
+    if (rows.length >= 10 && bubbles.length === 0) missing.push('mesajların içeriği');
+    if (bubbles.length >= 5) {
+      if (!bubbles.some((bubble) => bubble.querySelector(TEXT))) missing.push('mesajların metni');
+      if (!bubbles.some((bubble) => senderOf(bubble) !== null)) missing.push('mesajları yazan kişi');
+    }
+    return missing;
+  }
+
+  /** Where a notice can stand when the chat header is not found. */
+  body(): HTMLElement {
+    return this.#document.body;
   }
 
   #chat(): Element | null {
