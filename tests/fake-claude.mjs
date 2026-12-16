@@ -25,7 +25,7 @@ createInterface({ input: process.stdin }).on('line', (line) => setTimeout(() => 
   const request = JSON.parse(JSON.parse(line).message.content);
   const text = request.items[0].text;
   emit({ type: 'system', subtype: 'init' });
-  const good = JSON.stringify({ items: request.items.map((i) => ({ key: i.key, text: `[${request.direction}] ${i.text}` })) });
+  const good = JSON.stringify({ items: request.items.map((i) => ({ key: i.key, text: `[${request.translateInto === 'Türkçe' ? 'toOwner' : 'toPartner'}] ${i.text}` })) });
 
   if (text === 'CRASH') process.exit(3);
   if (text === 'HANG') return;

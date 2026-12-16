@@ -41,3 +41,5 @@ chrome.runtime.onConnect.addListener((tab) => {
     if (tabs.size === 0) link.close();
   });
 });
+
+chrome.action.onClicked.addListener(() => void chrome.runtime.openOptionsPage());

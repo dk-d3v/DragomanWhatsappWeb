@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { parseAnswer } from '../host/answer.ts';
 import { workerEnvironment } from '../host/environment.ts';
 import { encodeFrame, FrameDecoder } from '../host/framing.ts';
+import { requestMessage } from '../host/prompt.ts';
 import { parseRequest } from '../host/validate.ts';
 
 const valid = {
@@ -78,6 +79,12 @@ describe('answer check', () => {
   ])('rejects %s', (_name, text) => {
     expect(parseAnswer(text, items)).toBeNull();
   });
+});
+
+test('every request names the language to translate into', () => {
+  const request = parseRequest({ ...valid, language: 'İngilizce', prompt: 'Nazik yaz.' }) as Parameters<typeof requestMessage>[0];
+  expect(JSON.parse(requestMessage(request))).toMatchObject({ from: 'İngilizce', translateInto: 'Türkçe', guidance: 'Nazik yaz.' });
+  expect(JSON.parse(requestMessage({ ...request, direction: 'toPartner' }))).toMatchObject({ from: 'Türkçe', translateInto: 'İngilizce' });
 });
 
 test('the worker does not inherit API billing or Claude session variables', () => {

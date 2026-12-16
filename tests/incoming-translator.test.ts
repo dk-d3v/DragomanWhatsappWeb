@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { IncomingTranslator, type MessageState } from '../extension/src/incoming-translator.ts';
 import type { ChatMessage } from '../extension/src/page-adapter.ts';
+import type { Language } from '../extension/src/settings.ts';
 import type { HostResponse, TranslationItem } from '../shared/protocol.ts';
 
 let chat: { id: string; title: string } | null;
@@ -8,10 +9,13 @@ let rows: Map<string, ChatMessage | null>;
 let drawn: Map<string, MessageState>;
 let retries: Map<string, () => void>;
 let requests: TranslationItem[][];
+let usedLanguages: string[];
+let language: Language | null;
+let removed: string[];
 let respond: (items: TranslationItem[]) => Promise<HostResponse>;
 let translator: IncomingTranslator;
 
-const partner = (text: string | null, more: Partial<ChatMessage> = {}): ChatMessage => ({ author: 'partner', fromGroup: false, text, ...more });
+const partner = (text: string | null, more: Partial<ChatMessage> = {}): ChatMessage => ({ author: 'partner', text, ...more });
 const ok = async (items: TranslationItem[]): Promise<HostResponse> =>
   ({ id: 'x', type: 'result', ms: 1, items: items.map((i) => ({ key: i.key, text: `tr:${i.text}` })) });
 
@@ -19,12 +23,14 @@ beforeEach(() => {
   vi.useFakeTimers();
   chat = { id: 'tel:1', title: 'P' };
   rows = new Map([['old1', partner('old one')], ['old2', partner('old two')]]);
-  drawn = new Map(); retries = new Map(); requests = [];
+  drawn = new Map(); retries = new Map(); requests = []; usedLanguages = []; removed = [];
+  language = { id: 'en', name: 'İngilizce', prompt: 'p' };
   respond = ok;
   translator = new IncomingTranslator(
     { openChat: () => chat, messageIds: () => [...rows.keys()], readMessage: (id) => rows.get(id) ?? null },
-    { draw: (id, state, retry) => { if (rows.has(id)) { drawn.set(id, state); retries.set(id, retry); } } },
-    (items) => { requests.push(items); return respond(items); },
+    { draw: (id, state, retry) => { if (rows.has(id)) { drawn.set(id, state); retries.set(id, retry); } }, remove: (id) => { removed.push(id); drawn.delete(id); } },
+    () => language,
+    (items, used) => { requests.push(items); usedLanguages.push(used.id); return respond(items); },
   );
 });
 afterEach(() => { vi.useRealTimers(); });
@@ -60,7 +66,6 @@ test('messages that arrive together travel in one request, at most 10', async ()
 test.each([
   ['own messages', partner('Hi', { author: 'owner' })],
   ['messages of an unknown author', partner('Hi', { author: 'unknown' })],
-  ['group messages', partner('Hi', { fromGroup: true })],
   ['messages without letters', partner('👍 12:30')],
 ])('%s are left alone', async (_name, message) => {
   await settle();
@@ -126,4 +131,37 @@ test('a failure is shown and the retry sends the message again', async () => {
   respond = ok;
   retries.get('n1')!(); await vi.advanceTimersByTimeAsync(200);
   expect(drawn.get('n1')).toEqual({ status: 'done', text: 'tr:Hello' });
+});
+
+test('a chat without a language is not translated, and later messages are once it has one', async () => {
+  language = null;
+  await settle();
+  await arrive('n1', partner('Hello'));
+  expect(requests).toEqual([]);
+  expect(drawn.size).toBe(0);
+  language = { id: 'ar', name: 'Arapça', prompt: '' };
+  translator.scan();
+  await arrive('n2', partner('Again'));
+  expect(requests).toEqual([[{ key: 'n2', text: 'Again' }]]);
+  expect(usedLanguages).toEqual(['ar']);
+});
+
+test('switching translation off removes the translations, switching it on shows them again', async () => {
+  await settle();
+  await arrive('n1', partner('Hello'));
+  const before = language;
+  language = null; translator.scan();
+  expect(removed).toContain('n1');
+  expect(drawn.has('n1')).toBe(false);
+  language = before; translator.scan();
+  expect(drawn.get('n1')).toEqual({ status: 'done', text: 'tr:Hello' });
+  expect(requests).toHaveLength(1);
+});
+
+test('a message keeps the language of its chat when another chat is opened before it is sent', async () => {
+  await settle();
+  rows.set('n1', partner('Hello')); translator.scan();
+  chat = { id: 'title:Q', title: 'Q' }; rows = new Map(); language = { id: 'ar', name: 'Arapça', prompt: '' };
+  translator.scan(); await vi.advanceTimersByTimeAsync(200);
+  expect(usedLanguages).toEqual(['en']);
 });

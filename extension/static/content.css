@@ -76,3 +76,24 @@ footer[data-tt-locked] [data-testid='conversation-compose-box-input'] {
   opacity: 0.6;
   cursor: progress;
 }
+
+.tt-language {
+  flex: none;
+  align-self: center;
+  max-width: 160px;
+  height: 36px;
+  margin: 0 8px;
+  padding: 0 8px;
+  border: 1px solid var(--WDS-content-deemphasized, currentColor);
+  border-radius: 8px;
+  background: var(--WDS-surface-default, Canvas);
+  color: var(--WDS-content-default, CanvasText);
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.tt-language:focus-visible {
+  outline: 2px solid var(--WDS-content-action-emphasized, currentColor);
+  outline-offset: 2px;
+}

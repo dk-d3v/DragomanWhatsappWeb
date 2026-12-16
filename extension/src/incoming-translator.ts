@@ -1,5 +1,6 @@
 import { MAX_ITEMS, type ErrorCode, type HostResponse, type TranslationItem } from '../../shared/protocol.ts';
 import type { WhatsAppPage } from './page-adapter.ts';
+import type { Language } from './settings.ts';
 
 const BATCH_MS = 150;
 /** The chat counts as loaded when no row was added for this long. */
@@ -15,13 +16,16 @@ export type MessageState =
 type Page = Pick<WhatsAppPage, 'openChat' | 'messageIds' | 'readMessage'>;
 interface View {
   draw(id: string, state: MessageState, retry: () => void): void;
+  remove(id: string): void;
 }
+type Send = (items: TranslationItem[], language: Language) => Promise<HostResponse>;
 
-/** Translates each new message from the partner in the open private chat. */
+/** Translates each new message from the partner in an open chat that has a language. */
 export class IncomingTranslator {
   readonly #page: Page;
   readonly #view: View;
-  readonly #send: (items: TranslationItem[]) => Promise<HostResponse>;
+  readonly #language: () => Language | null;
+  readonly #send: Send;
 
   #chatId: string | null = null;
   #settled = false;
@@ -32,12 +36,14 @@ export class IncomingTranslator {
   #unread = new Set<string>();
   #states = new Map<string, MessageState>();
   #texts = new Map<string, string>();
-  #batch: string[] = [];
+  #batch: { id: string; language: Language }[] = [];
   #batchTimer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(page: Page, view: View, send: (items: TranslationItem[]) => Promise<HostResponse>) {
+  /** `language` gives the language of the open chat, or null when it is not to be translated. */
+  constructor(page: Page, view: View, language: () => Language | null, send: Send) {
     this.#page = page;
     this.#view = view;
+    this.#language = language;
     this.#send = send;
   }
 
@@ -56,7 +62,13 @@ export class IncomingTranslator {
 
     const ids = this.#page.messageIds();
     this.#sortRows(ids);
-    for (const id of this.#unread) this.#read(id);
+    const language = this.#language();
+    if (!language) {
+      this.#unread.clear();
+      for (const id of ids) if (this.#states.has(id)) this.#view.remove(id);
+      return;
+    }
+    for (const id of this.#unread) this.#read(id, language);
     for (const id of ids) this.#draw(id);
   }
 
@@ -77,31 +89,34 @@ export class IncomingTranslator {
     });
   }
 
-  #read(id: string): void {
+  #read(id: string, language: Language): void {
     const message = this.#page.readMessage(id);
     if (!message) return;
     this.#unread.delete(id);
-    if (message.author !== 'partner' || message.fromGroup) return;
+    if (message.author !== 'partner') return;
     if (message.text === null || !/\p{L}/u.test(message.text)) return;
     this.#texts.set(id, message.text);
-    this.#enqueue(id);
+    this.#enqueue(id, language);
   }
 
-  #enqueue(id: string): void {
+  #enqueue(id: string, language: Language): void {
     this.#set(id, { status: 'pending' });
-    this.#batch.push(id);
+    this.#batch.push({ id, language });
     this.#batchTimer ??= setTimeout(() => this.#flush(), BATCH_MS);
   }
 
   #flush(): void {
     this.#batchTimer = undefined;
-    const ids = this.#batch;
+    const batch = this.#batch;
     this.#batch = [];
-    for (let i = 0; i < ids.length; i += MAX_ITEMS) void this.#translate(ids.slice(i, i + MAX_ITEMS));
+    for (const [language, entries] of Map.groupBy(batch, (entry) => entry.language)) {
+      const ids = entries.map(({ id }) => id);
+      for (let i = 0; i < ids.length; i += MAX_ITEMS) void this.#translate(ids.slice(i, i + MAX_ITEMS), language);
+    }
   }
 
-  async #translate(ids: string[]): Promise<void> {
-    const response = await this.#send(ids.map((key) => ({ key, text: this.#texts.get(key)! })));
+  async #translate(ids: string[], language: Language): Promise<void> {
+    const response = await this.#send(ids.map((key) => ({ key, text: this.#texts.get(key)! })), language);
     if (response.type === 'result') {
       for (const { key, text } of response.items) {
         this.#set(key, text.trim() === this.#texts.get(key) ? { status: 'same' } : { status: 'done', text });
@@ -118,6 +133,10 @@ export class IncomingTranslator {
 
   #draw(id: string): void {
     const state = this.#states.get(id);
-    if (state) this.#view.draw(id, state, () => this.#enqueue(id));
+    if (!state || !this.#language()) return;
+    this.#view.draw(id, state, () => {
+      const language = this.#language();
+      if (language) this.#enqueue(id, language);
+    });
   }
 }

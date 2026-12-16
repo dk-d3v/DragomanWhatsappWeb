@@ -40,7 +40,7 @@ describe('messages', () => {
     expect(page.readMessage('3A000000000000000001')).toBeNull();
   });
   test('the tail of the bubble tells who wrote it', () => {
-    expect(page.readMessage('3A000000000000000005')).toMatchObject({ author: 'partner', fromGroup: false });
+    expect(page.readMessage('3A000000000000000005')).toMatchObject({ author: 'partner' });
     expect(page.readMessage('AC000000000000000000000000000006')).toMatchObject({ author: 'owner' });
   });
   test('a follow-up bubble without a tail is told by its sender', () => {
@@ -53,9 +53,20 @@ describe('messages', () => {
     setSender('3A000000000000000018', 'Somebody');
     expect(page.readMessage('3A000000000000000018')).toMatchObject({ author: 'unknown' });
   });
-  test('a partner whose name differs from the chat title means a group', () => {
+  test('two different senders on the other side mean a group, also after they were scrolled away', () => {
+    const page = new WhatsAppPage(document);
+    expect(page.isGroup()).toBe(false);
     setSender('3A000000000000000005', 'Member');
-    expect(page.readMessage('3A000000000000000005')).toMatchObject({ author: 'partner', fromGroup: true });
+    expect(page.isGroup()).toBe(true);
+    row('3A000000000000000005').remove();
+    expect(page.isGroup()).toBe(true);
+    document.querySelector('[data-testid="conversation-info-header-chat-title"]')!.textContent = 'Other';
+    expect(page.isGroup()).toBe(false);
+  });
+  test('a private chat whose title differs from the sender name is not a group', () => {
+    document.querySelector('[data-testid="conversation-info-header-chat-title"]')!.textContent = 'My friend';
+    expect(page.isGroup()).toBe(false);
+    expect(page.readMessage('3A000000000000000005')).toMatchObject({ author: 'partner' });
   });
   test('the text leaves out the quoted message and the time', () => {
     expect(page.readMessage('3A000000000000000007')!.text).toBe('Sample text 7');

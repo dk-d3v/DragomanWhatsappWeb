@@ -75,3 +75,9 @@ test('the notice appears once under the chat header and can be removed', () => {
   showNotice(page, null);
   expect(document.querySelector('.tt-notice')).toBeNull();
 });
+
+test('a translation can be removed', () => {
+  view.draw(id, { status: 'done', text: 'a' }, () => {});
+  view.remove(id);
+  expect(blocks()).toHaveLength(0);
+});

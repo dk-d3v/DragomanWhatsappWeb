@@ -2,11 +2,12 @@ import type { HostResponse } from '../../shared/protocol.ts';
 import type { ComposeView } from './compose-view.ts';
 import { PROBLEMS } from './message-view.ts';
 import type { WhatsAppPage } from './page-adapter.ts';
+import type { Language } from './settings.ts';
 
 /** A little more than the native host's own limit, for a host that does not answer at all. */
 const ANSWER_LIMIT_MS = 25_000;
 
-type Translate = (text: string, signal: AbortSignal) => Promise<HostResponse>;
+type Translate = (text: string, language: Language, signal: AbortSignal) => Promise<HostResponse>;
 
 /**
  * Translates the message box on Enter and sends the translation (ADR-0005).
@@ -16,7 +17,7 @@ export class OutgoingInterceptor {
   readonly #window: Window;
   readonly #page: WhatsAppPage;
   readonly #view: ComposeView;
-  readonly #isEnabled: () => boolean;
+  readonly #language: () => Language | null;
   readonly #translate: Translate;
   readonly #answerLimitMs: number;
 
@@ -30,11 +31,11 @@ export class OutgoingInterceptor {
     ...['pointerdown', 'mousedown', 'click'].map((type): [string, (event: Event) => void] => [type, (event) => this.#guardButtons(event)]),
   ];
 
-  constructor(window: Window, page: WhatsAppPage, view: ComposeView, isEnabled: () => boolean, translate: Translate, answerLimitMs = ANSWER_LIMIT_MS) {
+  constructor(window: Window, page: WhatsAppPage, view: ComposeView, language: () => Language | null, translate: Translate, answerLimitMs = ANSWER_LIMIT_MS) {
     this.#window = window;
     this.#page = page;
     this.#view = view;
-    this.#isEnabled = isEnabled;
+    this.#language = language;
     this.#translate = translate;
     this.#answerLimitMs = answerLimitMs;
   }
@@ -64,18 +65,19 @@ export class OutgoingInterceptor {
     if (!this.#isInBox(event)) return;
     this.#view.clear();
     if (event.key !== 'Enter' || event.shiftKey || event.altKey || event.isComposing) return;
-    if (this.#page.isSuggesting() || !this.#isEnabled()) return;
+    const language = this.#language();
+    if (this.#page.isSuggesting() || !language) return;
     stop(event);
     if (event.repeat) return;
     if (event.ctrlKey || event.metaKey) void this.#sendUnchanged();
-    else void this.#translateAndSend();
+    else void this.#translateAndSend(language);
   }
 
   async #sendUnchanged(): Promise<void> {
     if (this.#page.readBox() && !(await this.#page.send())) this.#view.failed('WhatsApp mesajı göndermedi.');
   }
 
-  async #translateAndSend(): Promise<void> {
+  async #translateAndSend(language: Language): Promise<void> {
     const chatId = this.#page.openChat()?.id;
     const original = this.#page.readBox();
     if (!original) return;
@@ -83,7 +85,7 @@ export class OutgoingInterceptor {
     const running = new AbortController();
     this.#running = running;
     this.#view.translating();
-    const problem = await this.#run(original, chatId, running.signal).catch(() => PROBLEMS.BAD_REQUEST);
+    const problem = await this.#run(original, language, chatId, running.signal).catch(() => PROBLEMS.BAD_REQUEST);
     if (this.#running !== running) return; // Cancelled, and perhaps started again since.
     this.#running = null;
     if (problem === null) this.#view.clear();
@@ -91,7 +93,7 @@ export class OutgoingInterceptor {
   }
 
   /** Returns what went wrong, or null when the message was sent or the owner cancelled. */
-  async #run(original: string, chatId: string | undefined, cancelled: AbortSignal): Promise<string | null> {
+  async #run(original: string, language: Language, chatId: string | undefined, cancelled: AbortSignal): Promise<string | null> {
     const request = new AbortController();
     const response = await new Promise<HostResponse | 'cancelled' | 'timeout'>((resolve) => {
       const timer = setTimeout(() => resolve('timeout'), this.#answerLimitMs);
@@ -101,7 +103,7 @@ export class OutgoingInterceptor {
         this.#view.clear();
         resolve('cancelled');
       });
-      void this.#translate(original, request.signal).then((answer) => {
+      void this.#translate(original, language, request.signal).then((answer) => {
         clearTimeout(timer);
         resolve(answer);
       });

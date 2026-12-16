@@ -1,0 +1,253 @@
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#ffffff, #1b1f24);
+  --field: light-dark(#f2f5f8, #252b32);
+  --line: light-dark(#7b8794, #8593a1);
+  --rule: light-dark(#d9e0e6, #39424c);
+  --text: light-dark(#17212b, #eef2f5);
+  --soft: light-dark(#51606e, #b3bfca);
+  --action: light-dark(#0b6158, #6fd3c3);
+  --on-action: light-dark(#ffffff, #0d2522);
+  --problem: light-dark(#a32c1d, #ffab9d);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font: 400 16px/1.5 'Segoe UI Variable Text', 'Segoe UI', sans-serif;
+}
+
+main {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 48px 24px 120px;
+}
+
+h1,
+h2,
+.language input {
+  font-family: 'Segoe UI Variable Display', 'Segoe UI', sans-serif;
+}
+
+h1 {
+  margin: 0;
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+h2 {
+  margin: 0 0 4px;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+p {
+  max-width: 65ch;
+  margin: 0;
+  color: var(--soft);
+}
+
+.lead {
+  margin-top: 12px;
+  font-size: 18px;
+}
+
+section {
+  margin-top: 56px;
+}
+
+label {
+  color: var(--soft);
+  font-size: 14px;
+}
+
+input,
+textarea,
+button {
+  font: inherit;
+  color: inherit;
+}
+
+/* Each language reads like an entry in a phrase book: its name large, its guidance beside it. */
+.language {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 16px 40px;
+  padding: 28px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.language input {
+  display: block;
+  width: 100%;
+  padding: 2px 0 4px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+textarea,
+input[type='number'] {
+  display: block;
+  margin-top: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--field);
+}
+
+textarea {
+  width: 100%;
+  field-sizing: content;
+  min-height: 112px;
+  resize: vertical;
+}
+
+input[type='number'] {
+  width: 96px;
+  margin-bottom: 8px;
+}
+
+button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: none;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--field);
+}
+
+button[type='submit'] {
+  border-color: var(--action);
+  background: var(--action);
+  color: var(--on-action);
+}
+
+button[type='submit']:hover {
+  filter: brightness(1.1);
+}
+
+#add {
+  margin-top: 24px;
+}
+
+.delete {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.delete p {
+  flex-basis: 100%;
+  color: var(--text);
+}
+
+.delete > button:only-child {
+  margin-left: -8px;
+  padding: 0 8px;
+  border-color: transparent;
+  color: var(--soft);
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+#models {
+  margin-top: 12px;
+}
+
+#models label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  color: var(--text);
+  font-size: 16px;
+  cursor: pointer;
+}
+
+#models strong {
+  display: inline-block;
+  min-width: 72px;
+}
+
+input[type='radio'] {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--action);
+}
+
+[aria-invalid='true'],
+.language [aria-invalid='true'] {
+  border-color: var(--problem);
+}
+
+.problem {
+  color: var(--problem);
+}
+
+:focus-visible {
+  outline: 3px solid var(--action);
+  outline-offset: 2px;
+}
+
+.save {
+  position: sticky;
+  bottom: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 40px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--page);
+}
+
+.save[hidden] {
+  display: none;
+}
+
+.save span {
+  flex: 1 1 220px;
+}
+
+[role='status'] {
+  min-height: 24px;
+  margin-top: 16px;
+  color: var(--text);
+}
+
+@media (max-width: 640px) {
+  main {
+    padding-top: 28px;
+  }
+
+  h1 {
+    font-size: 32px;
+  }
+
+  .language {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

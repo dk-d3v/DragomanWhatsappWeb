@@ -23,14 +23,15 @@ export class MessageView {
     this.#page = page;
   }
 
+  remove(id: string): void {
+    this.#page.bubbleContent(id)?.querySelector(':scope > .tt-translation')?.remove();
+  }
+
   draw(id: string, state: MessageState, retry: () => void): void {
     const content = this.#page.bubbleContent(id);
     if (!content) return;
+    if (state.status === 'same') return this.remove(id);
     const current = content.querySelector(':scope > .tt-translation');
-    if (state.status === 'same') {
-      current?.remove();
-      return;
-    }
     if (current && isSame(this.#drawn.get(current), state)) return;
 
     const block = content.ownerDocument.createElement('div');

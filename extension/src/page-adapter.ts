@@ -25,6 +25,7 @@ const MESSAGE_BOX = '[data-testid="conversation-compose-box-input"]';
 const SEND_ICON = 'ic-send-filled';
 const ROW = '[data-id]';
 const BUBBLE = '[data-testid="msg-container"]';
+const HEADER_INFO = '[data-testid="conversation-info-header"]';
 const TAIL_IN = '[data-testid="tail-in"]';
 const TAIL_OUT = '[data-testid="tail-out"]';
 const QUOTE = '[data-testid="quoted-message"]';
@@ -41,14 +42,14 @@ export interface OpenChat {
 
 export interface ChatMessage {
   author: 'partner' | 'owner' | 'unknown';
-  /** The partner's name differs from the chat title, which happens in groups. */
-  fromGroup: boolean;
   /** Null when the message has no text, for example a voice message. */
   text: string | null;
 }
 
 export class WhatsAppPage {
   readonly #document: Document;
+  /** Chats in which messages of two people on the other side were seen. */
+  readonly #groups = new Set<string>();
 
   constructor(document: Document) {
     this.#document = document;
@@ -61,6 +62,16 @@ export class WhatsAppPage {
     return { id: `title:${title}`, title };
   }
 
+  /** A group shows itself once messages of two different partners have been on the page. */
+  isGroup(): boolean {
+    const id = this.openChat()?.id;
+    if (id === undefined) return false;
+    const partners = this.#tailedSenders(TAIL_IN);
+    partners.delete(null);
+    if (partners.size > 1) this.#groups.add(id);
+    return this.#groups.has(id);
+  }
+
   messageIds(): string[] {
     return this.#rows().map((row) => row.getAttribute('data-id')!);
   }
@@ -70,12 +81,9 @@ export class WhatsAppPage {
     const bubble = this.#row(id)?.querySelector(BUBBLE);
     if (!bubble) return null;
     const author = this.#author(bubble);
-    const sender = senderOf(bubble);
-    const title = this.openChat()?.title;
     const body = [...bubble.querySelectorAll(TEXT)].find((element) => !element.closest(QUOTE));
     return {
       author,
-      fromGroup: author === 'partner' && sender !== null && sender !== title,
       text: (body && textOf(body)) || null,
     };
   }
@@ -131,6 +139,11 @@ export class WhatsAppPage {
 
   header(): Element | null {
     return this.#chat()?.querySelector('header') ?? null;
+  }
+
+  /** The part of the chat header with the picture and the name. */
+  headerInfo(): Element | null {
+    return this.header()?.querySelector(HEADER_INFO) ?? null;
   }
 
   #chat(): Element | null {

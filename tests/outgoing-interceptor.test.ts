@@ -13,6 +13,7 @@ let interceptor: OutgoingInterceptor;
 let requests: { text: string; signal: AbortSignal }[];
 let answer: (response: HostResponse) => void;
 let enabled: boolean;
+const english = { id: 'en', name: 'İngilizce', prompt: 'p' };
 
 const ok = (text: string): HostResponse => ({ id: 'x', type: 'result', ms: 1, items: [{ key: 'box', text }] });
 const status = () => document.querySelector('.tt-compose')?.textContent ?? '';
@@ -25,7 +26,8 @@ beforeEach(() => {
   const page = new WhatsAppPage(document);
   editor = new FakeEditor();
   requests = []; enabled = true;
-  interceptor = new OutgoingInterceptor(window, page, new ComposeView(page), () => enabled, (text, signal) => {
+  interceptor = new OutgoingInterceptor(window, page, new ComposeView(page), () => (enabled ? english : null), (text, language, signal) => {
+    expect(language).toBe(english);
     requests.push({ text, signal });
     return new Promise((resolve) => { answer = resolve; });
   }, 300);
