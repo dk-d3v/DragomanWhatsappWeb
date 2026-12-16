@@ -100,5 +100,5 @@ replacement count to 1 turns option A into option C without other changes.
 ## Action items
 
 1. [x] Build a single worker against a fake `claude` program, so its tests need no login (phase 1).
-2. [ ] Add the second worker, the queue and worker replacement (phase 2).
+2. [x] Add the second worker, the queue and worker replacement (phase 2).
 3. [ ] Re-measure the delay with the final system prompt and 15 context messages (phase 4).

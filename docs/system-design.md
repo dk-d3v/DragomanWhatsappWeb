@@ -307,9 +307,18 @@ WhatsApp's message box is a rich-text editor, not a plain input, so setting its
 text directly does not work. The page adapter selects the box content and
 inserts the translation the way a paste does, then confirms that the box text
 equals the translation, then triggers the send button. If the confirmation
-fails, the flow ends as a failure (F6). The exact insertion method is chosen in
-the first build phase, where it is tried against the live page (open question
-Q2).
+fails, the flow ends as a failure (F6).
+
+The methods were tried on the live page on 2026-12-16 (Q2). A paste event over a
+selection from the first to the last text of the box replaced one and several
+lines, empty lines, emoji and a link correctly. The browser's text insertion
+command lost the line breaks and is not used. The send button is found by the
+title of its icon, because its place is taken by the microphone while the box is
+empty. Sending itself has not been tried on the live page yet.
+
+In phase 2 Enter is translated only in the chat whose title is in the local file
+`.test-chat` at build time. Without that file it is off everywhere. Phase 3
+replaces this with the language of each chat.
 
 ### Page self-check
 
@@ -387,6 +396,11 @@ Two of the first four live Haiku translations were readable but inexact: a leadi
 "But" was left out, and "my own project" became "my project, by myself". This is
 input for Q4 (Haiku or Sonnet); the requests carried no context messages yet.
 
+Outgoing translation through the built native host (2026-12-16, 25 made-up Turkish
+sentences, no context, without WhatsApp): median 0.79 seconds, longest 1.19
+seconds, worker replacement after 20 requests included. The first request after a
+cancelled one took 2.15 seconds, because it waits for a new process.
+
 ## 7. Assumptions
 
 | # | Assumption |
@@ -404,7 +418,7 @@ input for Q4 (Haiku or Sonnet); the requests carried no context messages yet.
 | # | Question | Where it is settled |
 |---|---|---|
 | Q1 | Which element of the live WhatsApp Web page gives a stable chat id and message id, and how is a group chat recognised? | Answered 2026-12-16 in section 3, "Identifying a chat and a message"; still to confirm: a saved contact's chat and a group chat |
-| Q2 | Which method reliably replaces the content of WhatsApp's message box and sends it? | Phase 2 |
+| Q2 | Which method reliably replaces the content of WhatsApp's message box and sends it? | Replacing: answered 2026-12-16 in section 3, "Replacing the box content and sending". Sending: phase 2, still to be tried live |
 | Q3 | How does Anthropic count `claude -p` use against a subscription, and is there a separate limit? | Answered 2026-12-16, see below |
 | Q4 | Is Haiku accurate enough on real chat text, or should the default be Sonnet at a higher delay? | Phase 3 |
 | Q5 | Can the 1.3 to 2 seconds that `claude` spends outside the model call be reduced? | Phase 5 |
