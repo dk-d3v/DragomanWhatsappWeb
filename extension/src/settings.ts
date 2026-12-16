@@ -30,20 +30,29 @@ export interface StorageArea {
   onChanged: { addListener(listener: (changes: Record<string, { newValue?: unknown }>) => void): void };
 }
 
+/**
+ * The owner's starter prompts (2026-12-16). They name no chat application, so the
+ * same text serves this extension and its Telegram version.
+ */
+const ENGLISH_PROMPT = [
+  'I chat in English with people from different countries, and many of them are not native speakers.',
+  'When you translate my Turkish into English, write plain, everyday English that a non-native speaker follows easily: common words, short sentences and contractions such as "don\'t" and "I\'m". Keep it as casual or as polite as my Turkish is: Turkish shows politeness with "siz" and with verb endings, and English has to carry it in the choice of words.',
+  'When the partner uses abbreviations or chat slang, give me the plain meaning in Turkish.',
+].join('\n\n');
+
+const ARABIC_PROMPT = [
+  'I chat with people from Egypt and Algeria, mostly casual everyday talk. I cannot read Arabic, so I cannot check or fix a translation before it is sent.',
+  'When you translate my Turkish into Arabic, write in the dialect the partner uses in the context messages: Egyptian Arabic for an Egyptian, Algerian Darija for an Algerian. Keep to that one dialect for the whole message, because a mix reads as odd to both. Use the script the partner uses as well: Arabic letters, or Latin letters if that is how they write. If the context does not show their dialect, write simple Modern Standard Arabic in short, chat-like sentences, since both Egyptians and Algerians understand it.',
+  'Arabic marks the gender of the person addressed. Take it from the context; if the context does not show it, use the masculine form.',
+  'If something I wrote can be read two ways and the context does not settle it, keep it just as open in Arabic, because a guess I cannot check may say something I did not mean.',
+].join('\n\n');
+
 export const DEFAULT_SETTINGS: Settings = {
   model: 'haiku',
   contextSize: 15,
   languages: [
-    {
-      id: 'en',
-      name: 'İngilizce',
-      prompt: 'Günlük, doğal bir sohbet dili kullan. Samimiyet düzeyi asıl mesajdakiyle aynı kalsın. İngilizcede "don\'t", "I\'m" gibi kısaltmalar kullanılabilir.',
-    },
-    {
-      id: 'ar',
-      name: 'Arapça',
-      prompt: 'Herkesin anlayacağı sade bir Modern Standart Arapça kullan, sohbet havası korunsun. Karşıdaki kişinin cinsiyeti belli değilse eril biçimi kullan. Karşı taraf lehçeyle yazarsa anlamını Türkçeye doğal biçimde aktar.',
-    },
+    { id: 'en', name: 'İngilizce', prompt: ENGLISH_PROMPT },
+    { id: 'ar', name: 'Arapça', prompt: ARABIC_PROMPT },
   ],
 };
 
