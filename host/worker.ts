@@ -66,6 +66,12 @@ export class Worker {
     });
   }
 
+  /** Ends the running request. The process goes too, because it would still answer it. */
+  cancel(): void {
+    this.#fail(new EngineError('CANCELLED', 'The request was cancelled.'));
+    this.stop();
+  }
+
   stop(): void {
     this.#alive = false;
     this.#child.kill();

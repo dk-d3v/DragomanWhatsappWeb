@@ -15,11 +15,13 @@ if (args[0] === 'auth') {
   process.exit(0);
 }
 
+// A real claude process needs time before it can answer.
+const readyAt = Date.now() + Number(process.env.FAKE_START_DELAY_MS ?? 0);
 appendFileSync(join(dir, 'starts.jsonl'), JSON.stringify({ args, env: Object.keys(process.env) }) + '\n');
 const emit = (message) => process.stdout.write(JSON.stringify(message) + '\n');
 const result = (text, isError = false) => emit({ type: 'result', subtype: 'success', is_error: isError, result: text });
 
-createInterface({ input: process.stdin }).on('line', (line) => {
+createInterface({ input: process.stdin }).on('line', (line) => setTimeout(() => {
   const request = JSON.parse(JSON.parse(line).message.content);
   const text = request.items[0].text;
   emit({ type: 'system', subtype: 'init' });
@@ -39,4 +41,4 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     }
   }
   result(good);
-});
+}, Math.max(0, readyAt - Date.now())));

@@ -12,7 +12,7 @@ export async function runHost(input: Readable, output: Writable, engine: ClaudeE
   try {
     for await (const chunk of input) {
       for (const message of decoder.push(chunk as Buffer)) {
-        void answer(message, engine).then((response) => output.write(encodeFrame(response)));
+        void answer(message, engine).then((response) => response && output.write(encodeFrame(response)));
       }
     }
   } finally {
@@ -20,7 +20,7 @@ export async function runHost(input: Readable, output: Writable, engine: ClaudeE
   }
 }
 
-async function answer(message: unknown, engine: ClaudeEngine): Promise<HostResponse> {
+async function answer(message: unknown, engine: ClaudeEngine): Promise<HostResponse | null> {
   const rawId = (message as { id?: unknown } | null)?.id;
   const id = typeof rawId === 'string' ? rawId : '';
   let request;
@@ -28,6 +28,10 @@ async function answer(message: unknown, engine: ClaudeEngine): Promise<HostRespo
     request = parseRequest(message);
   } catch (error) {
     return { id, type: 'error', code: 'BAD_REQUEST', message: (error as Error).message };
+  }
+  if (request.type === 'cancel') {
+    engine.cancel(request.targetId);
+    return null; // The cancelled request itself is answered.
   }
   if (request.type === 'status') {
     return { id, type: 'status', hostVersion: HOST_VERSION, ...(await engine.status()), workers: engine.workerCount };

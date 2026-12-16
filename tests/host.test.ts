@@ -16,7 +16,7 @@ let done: Promise<void>;
 let replies: any[];
 let wake: () => void;
 
-function start(options: { command?: string | null; timeoutMs?: number } = {}) {
+function start(options: { command?: string | null; timeoutMs?: number; startDelayMs?: number } = {}) {
   input = new PassThrough();
   const output = new PassThrough();
   const decoder = new FrameDecoder();
@@ -26,8 +26,8 @@ function start(options: { command?: string | null; timeoutMs?: number } = {}) {
   engine = new ClaudeEngine({
     command: options.command === undefined ? process.execPath : options.command,
     leadingArgs: [fake],
-    env: { ...process.env, FAKE_CLAUDE_DIR: dir, ANTHROPIC_API_KEY: 'secret' },
-    timeoutMs: options.timeoutMs ?? 10_000,
+    env: { ...process.env, FAKE_CLAUDE_DIR: dir, FAKE_START_DELAY_MS: String(options.startDelayMs ?? 0), ANTHROPIC_API_KEY: 'secret' },
+    timeLimitsMs: { outgoing: options.timeoutMs ?? 10_000, incoming: options.timeoutMs ?? 10_000 },
   });
   done = runHost(input, output, engine);
 }
@@ -141,4 +141,60 @@ test('the host ends and stops its worker when Chrome closes the connection', asy
   expect(engine.workerCount).toBe(1);
   input.end(); await done;
   expect(engine.workerCount).toBe(0);
+});
+
+const outgoing = { priority: 'outgoing', direction: 'toPartner' };
+
+test('an outgoing request does not wait behind an incoming one', async () => {
+  start();
+  send(request('in', 'HANG')); send(request('out', 'Selam', outgoing));
+  expect(await reply('out')).toMatchObject({ type: 'result', items: [{ key: 'k', text: '[toPartner] Selam' }] });
+  expect(replies.find((r) => r.id === 'in')).toBeUndefined();
+  expect(engine.workerCount).toBe(2);
+});
+
+test('a running request can be cancelled and the next one works', async () => {
+  start();
+  send(request('1', 'HANG', outgoing)); send({ id: 'c', type: 'cancel', targetId: '1' });
+  expect(await reply('1')).toMatchObject({ type: 'error', code: 'CANCELLED' });
+  send(request('2', 'fine', outgoing));
+  expect(await reply('2')).toMatchObject({ type: 'result' });
+});
+
+test('a waiting request can be cancelled without disturbing the running one', async () => {
+  start({ startDelayMs: 300 });
+  send(request('1', 'first', outgoing)); send(request('2', 'second', outgoing)); send({ id: 'c', type: 'cancel', targetId: '2' });
+  expect(await reply('2')).toMatchObject({ type: 'error', code: 'CANCELLED' });
+  expect(await reply('1')).toMatchObject({ type: 'result' });
+  expect(starts()).toHaveLength(1);
+});
+
+test('cancelling an unknown request does nothing', async () => {
+  start();
+  send({ id: 'c', type: 'cancel', targetId: 'gone' }); send(request('1', 'fine'));
+  expect(await reply('1')).toMatchObject({ type: 'result' });
+});
+
+test('the time limit covers a retry as well', async () => {
+  start({ timeoutMs: 1200, startDelayMs: 800 });
+  const started = Date.now();
+  send(request('1', 'GARBAGE', outgoing));
+  expect(await reply('1')).toMatchObject({ type: 'error', code: 'TIMEOUT' });
+  expect(Date.now() - started).toBeLessThan(1900);
+});
+
+test('a worker is replaced after 20 requests, with no failed or delayed request', async () => {
+  start({ startDelayMs: 600 });
+  const run = async (from: number, to: number) => {
+    for (let i = from; i <= to; i++) { send(request(`n${i}`, `t${i}`)); await reply(`n${i}`); }
+  };
+  await run(1, 17);
+  await new Promise((resolve) => setTimeout(resolve, 900));
+  expect(starts()).toHaveLength(2);
+  await run(18, 25);
+  expect(starts()).toHaveLength(2);
+  const results = replies.filter((r) => /^n\d+$/.test(r.id));
+  expect(results.every((r) => r.type === 'result')).toBe(true);
+  expect(Math.max(...results.slice(1).map((r) => r.ms))).toBeLessThan(400);
+  expect(engine.workerCount).toBe(1);
 });

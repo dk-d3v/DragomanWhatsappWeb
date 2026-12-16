@@ -12,6 +12,10 @@ export function parseRequest(value: unknown): HostRequest {
   check(isObject(value), 'request is not an object');
   check(isFilled(value.id), 'id is missing');
   if (value.type === 'status') return { id: value.id, type: 'status' };
+  if (value.type === 'cancel') {
+    check(isFilled(value.targetId), 'targetId is missing');
+    return { id: value.id, type: 'cancel', targetId: value.targetId };
+  }
   check(value.type === 'translate', 'unknown request type');
 
   const { priority, direction, language, prompt, model, context, items } = value;

@@ -39,6 +39,11 @@ describe('request validation', () => {
     expect(parseRequest({ id: 's', type: 'status' })).toEqual({ id: 's', type: 'status' });
   });
 
+  test('accepts a cancel request and requires its target', () => {
+    expect(parseRequest({ id: 'c', type: 'cancel', targetId: 'r-1' })).toEqual({ id: 'c', type: 'cancel', targetId: 'r-1' });
+    expect(() => parseRequest({ id: 'c', type: 'cancel' })).toThrow();
+  });
+
   test.each([
     ['no items', { items: [] }],
     ['more than 10 items', { items: Array.from({ length: 11 }, (_, i) => ({ key: `${i}`, text: 'x' })) }],

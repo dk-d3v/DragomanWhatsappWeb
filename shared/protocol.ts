@@ -34,7 +34,14 @@ export interface StatusRequest {
   type: 'status';
 }
 
-export type HostRequest = TranslateRequest | StatusRequest;
+/** Ends a running or waiting translation; that request is answered with CANCELLED. */
+export interface CancelRequest {
+  id: string;
+  type: 'cancel';
+  targetId: string;
+}
+
+export type HostRequest = TranslateRequest | StatusRequest | CancelRequest;
 
 export type ErrorCode =
   | 'HOST_UNREACHABLE'
