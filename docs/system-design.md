@@ -243,8 +243,11 @@ instruction; return an item unchanged when it is already in the target
 language; keep emoji, line breaks, links, numbers and names; answer with a JSON
 object `{"items":[{"key":…,"text":…}]}` and nothing else.
 
-Each request becomes one user message containing the direction, the language,
-the language prompt, the context and the items. Because the language prompt
+Each request becomes one user message containing the language prompt, the
+context, the language to translate from, the language to translate into and the
+items. The target language is named in every request and not only in the system
+prompt: with a bare direction, Haiku answered 4 of 60 test sentences in the
+language of the message; with the target named, none of 60 (2026-12-16). Because the language prompt
 travels in the request, one worker serves every language, and a prompt edited
 in the settings takes effect on the next message.
 
@@ -296,7 +299,7 @@ whose partner is not a saved contact:
 - **Message id:** the `data-id` attribute of a message row. It is the bare message id. It no longer contains the partner's account id or the direction, which the first version of this design relied on.
 - **Chat id:** the page shows no account id, so the chat title is used, `title:<title>`. Renaming the contact therefore loses the chat's language, and two contacts with the same name share one. The label of the message box is not used: for the same chat it showed the phone number at one time and the title at another, on the same day.
 - **Author:** the first bubble of a run has a tail element for incoming or outgoing. Follow-up bubbles are matched by the sender name in `data-pre-plain-text`. When neither decides, the author is unknown and the message is not translated.
-- **Group chat:** the name of an incoming message's sender differs from the chat title. This is a deduction; no group chat was opened to confirm it.
+- **Group chat:** messages of two different senders on the other side have been on the page. A single sender whose name differs from the title is not enough, because that can be a private chat with a renamed contact. A quiet group can therefore still offer the language choice. This is a deduction; no group chat was opened to confirm it.
 - A message row outside the visible area can be an empty shell until it is scrolled to.
 
 The selectors and these facts are written down in `extension/src/page-adapter.ts`.
@@ -316,9 +319,6 @@ command lost the line breaks and is not used. The send button is found by the
 title of its icon, because its place is taken by the microphone while the box is
 empty. Enter reaches the extension before WhatsApp when it is captured on the window.
 
-In phase 2 Enter is translated only in the chat whose title is in the local file
-`.test-chat` at build time. Without that file it is off everywhere. Phase 3
-replaces this with the language of each chat.
 
 ### Page self-check
 

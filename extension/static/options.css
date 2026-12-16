@@ -15,6 +15,11 @@
   box-sizing: border-box;
 }
 
+/* Keeps a focused field and the text under it clear of the save bar. */
+html {
+  scroll-padding-block: 24px 200px;
+}
+
 body {
   margin: 0;
   background: var(--page);

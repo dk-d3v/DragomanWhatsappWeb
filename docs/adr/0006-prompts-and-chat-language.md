@@ -74,5 +74,5 @@ ways that are hard to see.
 
 ## Action items
 
-1. [ ] Write the fixed frame and test it with hostile message text and with an empty language prompt (phase 3).
-2. [ ] Write the two starter prompts (phase 3).
+1. [x] Write the fixed frame and test it with hostile message text and with an empty language prompt (phase 3).
+2. [x] Write the two starter prompts (phase 3).
