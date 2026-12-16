@@ -71,6 +71,8 @@ One question is answered from documentation, not from code:
 
 ## Phase 2: outgoing translation on Enter
 
+**Status:** passed in the development profile on 2026-12-16; still to be tried in the owner's everyday Chrome profile. The switch to another chat was checked by changing the chat title on the page, because only the test chat may be opened.
+
 **Builds**
 
 - The writing half of the page adapter: read the message box, replace its content, trigger send.
