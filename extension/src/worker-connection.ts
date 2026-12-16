@@ -46,7 +46,7 @@ export class WorkerConnection {
     });
   }
 
-  request(request: RequestBody): Promise<HostResponse> {
+  request(request: RequestBody, signal?: AbortSignal): Promise<HostResponse> {
     this.open();
     const port = this.#port;
     if (!port) return Promise.resolve(unreachable(''));
@@ -54,6 +54,9 @@ export class WorkerConnection {
     return new Promise((resolve) => {
       this.#waiting.set(ref, resolve);
       port.postMessage({ ref, request });
+      signal?.addEventListener('abort', () => {
+        if (this.#waiting.has(ref)) port.postMessage({ ref, cancel: true });
+      });
     });
   }
 }

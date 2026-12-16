@@ -39,3 +39,11 @@ test('a reloaded extension is reported once the old script loses its port', asyn
   expect(states).toEqual(['outdated']);
   expect(await connection.request({ type: 'status' })).toMatchObject({ code: 'HOST_UNREACHABLE' });
 });
+
+test('aborting a request tells the service worker', () => {
+  const { connection, ports } = setup();
+  const abort = new AbortController();
+  void connection.request({ type: 'status' }, abort.signal);
+  abort.abort();
+  expect(ports[0].sent.at(-1)).toEqual({ ref: ports[0].sent[0].ref, cancel: true });
+});

@@ -4,7 +4,8 @@ const RECONNECT_SECONDS = [1, 2, 5, 10];
 
 export type LinkState = 'connected' | 'unreachable';
 type WithoutId<T> = T extends unknown ? Omit<T, 'id'> : never;
-export type RequestBody = WithoutId<HostRequest>;
+/** A request that gets an answer. Cancelling is done with an AbortSignal. */
+export type RequestBody = WithoutId<Exclude<HostRequest, { type: 'cancel' }>>;
 
 export interface NativePort {
   postMessage(message: unknown): void;
@@ -58,13 +59,20 @@ export class HostLink {
     this.#failWaiting();
   }
 
-  request(body: RequestBody): Promise<HostResponse> {
-    const id = `r-${++this.#lastId}`;
+  request(body: RequestBody, signal?: AbortSignal): Promise<HostResponse> {
+    const id = this.#newId();
     return new Promise((resolve) => {
       if (!this.#port) return resolve(unreachable(id));
       this.#waiting.set(id, resolve);
       this.#port.postMessage({ id, ...body });
+      signal?.addEventListener('abort', () => {
+        if (this.#waiting.has(id)) this.#port?.postMessage({ id: this.#newId(), type: 'cancel', targetId: id });
+      });
     });
+  }
+
+  #newId(): string {
+    return `r-${++this.#lastId}`;
   }
 
   #onLost(): void {

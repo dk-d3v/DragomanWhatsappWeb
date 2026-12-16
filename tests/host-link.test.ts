@@ -81,3 +81,23 @@ test('closing ends the host and stops reconnecting', () => {
   link.open();
   expect(ports).toHaveLength(2);
 });
+
+test('aborting a request asks the host to cancel it', async () => {
+  link.open();
+  const abort = new AbortController();
+  void link.request(body, abort.signal);
+  const { id } = ports[0]!.sent.at(-1);
+  abort.abort();
+  expect(ports[0]!.sent.at(-1)).toMatchObject({ type: 'cancel', targetId: id });
+});
+
+test('aborting after the answer sends nothing', async () => {
+  link.open();
+  const abort = new AbortController();
+  const answer = link.request(body, abort.signal);
+  ports[0]!.reply({ id: ports[0]!.sent.at(-1).id, type: 'result', ms: 1, items: [] });
+  await answer;
+  const count = ports[0]!.sent.length;
+  abort.abort();
+  expect(ports[0]!.sent).toHaveLength(count);
+});

@@ -26,8 +26,15 @@ chrome.runtime.onConnect.addListener((tab) => {
   tabs.add(tab);
   link.open();
   if (link.state) post(tab, { kind: 'state', state: link.state });
-  tab.onMessage.addListener(async ({ ref, request }: TabRequest) => {
-    post(tab, { kind: 'response', ref, response: await link.request(request) });
+  const running = new Map<number, AbortController>();
+  tab.onMessage.addListener(async (message: TabRequest) => {
+    const { ref } = message;
+    if ('cancel' in message) return running.get(ref)?.abort();
+    const abort = new AbortController();
+    running.set(ref, abort);
+    const response = await link.request(message.request, abort.signal);
+    running.delete(ref);
+    post(tab, { kind: 'response', ref, response });
   });
   tab.onDisconnect.addListener(() => {
     tabs.delete(tab);
