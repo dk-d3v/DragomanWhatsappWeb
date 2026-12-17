@@ -12,6 +12,7 @@
     "test": "vitest run"
   },
   "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
     "@types/chrome": "^0.3.10",
     "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.12",

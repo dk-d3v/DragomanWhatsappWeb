@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Drawn for 16 and 32 px: full-bleed square, thick shapes, one text line, no shadow. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0F4A37"/>
+      <stop offset="1" stop-color="#082E22"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#bg)"/>
+  <path d="M28 18H68A14 14 0 0 1 82 32V60A14 14 0 0 1 68 74H42L22 90V74H28A14 14 0 0 1 14 60V32A14 14 0 0 1 28 18Z" fill="#25D366"/>
+  <path d="M60 52H100A14 14 0 0 1 114 66V92A14 14 0 0 1 100 106H98V120L80 106H60A14 14 0 0 1 46 92V66A14 14 0 0 1 60 52Z" fill="#FFFFFF" stroke="#0B3D2E" stroke-width="6" stroke-linejoin="round" paint-order="stroke"/>
+  <path d="M64 79H96" stroke="#0B3D2E" stroke-width="10" stroke-linecap="round"/>
+</svg>

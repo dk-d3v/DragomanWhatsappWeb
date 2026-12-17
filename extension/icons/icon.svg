@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Drawn for 48 and 128 px: a green incoming bubble and a white outgoing bubble on a dark emerald square. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#145A43"/>
+      <stop offset="1" stop-color="#072A1F"/>
+    </linearGradient>
+    <linearGradient id="green" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3BE584"/>
+      <stop offset="1" stop-color="#1FB955"/>
+    </linearGradient>
+    <linearGradient id="white" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#E9F2EE"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="3" stdDeviation="3.5" flood-color="#000000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <rect x="8" y="8" width="112" height="112" rx="26" fill="url(#bg)"/>
+  <rect x="8.75" y="8.75" width="110.5" height="110.5" rx="25.25" fill="none" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="1.5"/>
+  <g transform="translate(8 8) scale(0.875)">
+    <path d="M28 18H68A14 14 0 0 1 82 32V60A14 14 0 0 1 68 74H42L22 90V74H28A14 14 0 0 1 14 60V32A14 14 0 0 1 28 18Z" fill="url(#green)"/>
+    <path d="M60 52H100A14 14 0 0 1 114 66V92A14 14 0 0 1 100 106H98V120L80 106H60A14 14 0 0 1 46 92V66A14 14 0 0 1 60 52Z" fill="url(#white)" stroke="#0B3D2E" stroke-width="4" stroke-linejoin="round" paint-order="stroke" filter="url(#shadow)"/>
+    <path d="M62 72H98M62 88H86" stroke="#0B3D2E" stroke-width="8" stroke-linecap="round"/>
+  </g>
+</svg>
