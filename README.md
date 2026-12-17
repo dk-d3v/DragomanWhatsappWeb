@@ -1,4 +1,4 @@
-# Tarayıcı Translate
+# Dragoman — WhatsApp
 
 A Chrome extension that translates WhatsApp Web chats for one Turkish-speaking
 user. In a chat with a language assigned, incoming messages get a Turkish
